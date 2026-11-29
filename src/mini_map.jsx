@@ -54,7 +54,7 @@ const MapGeometry = memo(function MapGeometry({ floor }) {
   </>);
 });
 
-export function MiniMap({ telemetry, floor, on_destination, on_teleport, on_expand, teleport_mode, local_view, children }) {
+export function MiniMap({ telemetry, floor, on_destination, on_teleport, on_expand, teleport_mode, local_view, markers = [], children }) {
   const container_ref = useRef(null);
   const svg_ref = useRef(null);
   const drag_ref = useRef(null);
@@ -131,6 +131,11 @@ export function MiniMap({ telemetry, floor, on_destination, on_teleport, on_expa
           {SEATS.filter(seat => seat.floor === floor).map(seat => <circle key={seat.id} className="map-seat"
             cx={seat.front[0]} cy={seat.front[1]} r="0.14"
             data-nearby={telemetry.seat?.nearby?.id === seat.id} />)}
+          {markers.filter(marker => marker.floor === floor).map(marker => <g key={marker.number}
+            className="map-checkpoint" data-state={marker.state} transform={`translate(${marker.position[0]},${marker.position[1]})`}>
+            <circle r="0.42" />
+            <text y="0.13" transform="scale(1,-1)" textAnchor="middle" fontSize="0.38">{marker.number}</text>
+          </g>)}
           <g className="map-robot" opacity={telemetry.floor === floor ? 1 : 0.2} {...drag_handlers}
             transform={`translate(${telemetry.position[0]},${telemetry.position[1]}) rotate(${(telemetry.heading * 180) / Math.PI})`}
           >

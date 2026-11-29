@@ -15,6 +15,7 @@ export function Icon({ name, size = 18 }) {
       </>
     ),
     play: <path d="m8 5 11 7-11 7Z" />,
+    flag: <path d="M5 21V4m0 0h11l-2 4 2 4H5" />,
     pause: (
       <>
         <path d="M9 5v14M15 5v14" />
