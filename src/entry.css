@@ -12,6 +12,11 @@
 .entry-play:hover { background: #0077ed; transform: translateY(-2px); }
 .entry-keys { display: flex; align-items: center; justify-content: center; gap: 10px; color: #8c969f; font-size: 10px; }
 .entry-keys i { width: 3px; height: 3px; border-radius: 50%; background: #adb6bf; }
+.entry-explore { width: min(100%, 370px); margin: 28px auto 0; padding: 15px 18px;
+  background: light-dark(#fff, #17212f); border: 1px solid var(--line); border-radius: 16px; }
+.entry-explore h2 { margin: 0; font-size: 15px; line-height: 1.4; }
+.entry-explore p { margin: 5px 0 9px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.entry-explore a { color: light-dark(#0071e3, #7bb7fb); font-size: 12px; text-underline-offset: 3px; }
 .entry-footer { display: flex; align-items: center; justify-content: space-between; max-width: 1250px; margin: 0 auto; padding: 0 36px; color: #99a2ab; font-size: 10px; }
 .entry-footer a { display: flex; gap: 20px; text-decoration: none; color: #71818f; }
 .entry-page.departing { animation: entry-exit 850ms ease-in both; pointer-events: none; }

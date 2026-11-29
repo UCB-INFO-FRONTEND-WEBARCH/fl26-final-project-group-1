@@ -12,6 +12,8 @@ import './catalog.css';
 
 const PAGE_SIZE = 24;
 const SELECTION_KEY = 'roboplay-ikea-selection';
+// The public playground uses these two products for seating (see seating_layout.js).
+const APARTMENT_ARTICLES = ['90434310', '69499704'];
 const DEPARTMENTS = ['700640', 'st001', 'fu002', 'fu004', 'bm001', 'li001', 'ka001', 'de001', 'bc001', 'od001'];
 
 async function read_catalog(path, signal) {
@@ -63,6 +65,10 @@ function Catalog() {
   const results = useMemo(() => library
     ? filter_catalog(library.assets, { ...filters, query: deferred_query }, selection) : [],
   [library, filters, deferred_query, selection]);
+  const apartment_assets = useMemo(() => APARTMENT_ARTICLES
+    .map((id) => library?.assets.find((asset) => asset.id === id)).filter(Boolean), [library]);
+  const has_detail_filters = Boolean(filters.colors.length || filters.photo || filters.unique || filters.max_file || filters.max_dimension);
+  const show_apartment_assets = apartment_assets.length > 0 && !filters.saved && !filters.query && !filters.category && !has_detail_filters;
   const page_count = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const current_page = Math.min(page, page_count - 1);
   const category = library?.categories.find((item) => item.path.join('/') === filters.category);
@@ -120,7 +126,7 @@ function Catalog() {
       <section className="workspace-title catalog-title" aria-labelledby="page-title">
         <div className="eyebrow">The building blocks of your next world.</div>
         <h1 id="page-title">Every piece. <span>More possibilities.</span></h1>
-        <p>Explore the IKEA collection. Inspect in 3D. Make it your own.</p>
+        <p>Browse IKEA furniture, preview it in 3D, and save pieces for a future scene.</p>
         <div className="collection-stats" aria-label="Collection summary">
           <span><strong>{library?.total.toLocaleString() || '36,447'}</strong> models</span>
           <span><strong>{library?.uniqueGeometry.toLocaleString() || '26,561'}</strong> unique files</span>
@@ -197,10 +203,20 @@ function Catalog() {
                 value={filters.query} onChange={(event) => update_filter('query', event.target.value)} />
               {filters.query && <button className="clear-search" aria-label="Clear search" onClick={() => update_filter('query', '')}>×</button>}
             </label>
-            <button className="secondary-button export-selection" disabled={!library || !selection.size} onClick={export_selection}>
+            <button className="secondary-button export-selection" aria-describedby="export-selection-description"
+              disabled={!library || !selection.size} onClick={export_selection}>
               Export selection <span aria-hidden="true">↗</span>
             </button>
           </div>
+          <p className="export-selection-description" id="export-selection-description">Export a JSON list of your saved furniture for future scenes.</p>
+          {show_apartment_assets && <section className="apartment-assets" aria-labelledby="apartment-assets-title">
+            <h2 id="apartment-assets-title">Used in the apartment</h2>
+            <div>
+              {apartment_assets.map((asset) => <button key={asset.id} onClick={() => set_current(asset)}>
+                {asset.name} <span>{asset.type}</span><Icon name="external" size={12} />
+              </button>)}
+            </div>
+          </section>}
           <div className="catalog-breadcrumbs" aria-label="Category path">
             <button onClick={() => update_filter('category', '')}>{filters.saved ? 'Saved assets' : 'All assets'}</button>
             {category?.path.map((_, index) => {
@@ -225,7 +241,7 @@ function Catalog() {
               {item.name}<small>{item.count.toLocaleString()}</small>
             </button>)}
           </div>}
-          {(filters.colors.length > 0 || filters.photo || filters.unique || filters.max_file || filters.max_dimension) && (
+          {has_detail_filters && (
             <div className="active-filters">
               {filters.colors.map((id) => <button key={id} onClick={() => update_filter('colors', filters.colors.filter((color) => color !== id))}>
                 {library?.colors.find((color) => color.id === id)?.name} ×</button>)}

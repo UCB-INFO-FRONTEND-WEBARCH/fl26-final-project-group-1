@@ -913,12 +913,12 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
         <span className="arrival-announcement" role="status" aria-live="polite">{arrival_level.label}</span>
         <div className={`arrival-status ${error ? 'has-error' : 'is-loading'}`}>
           {error ? <div role="alert"><h1>We could not open the world.</h1><p>{error}</p></div>
-            : <p role="status">{loading_stage}</p>}
+            : <p role="status">{skipping_arrival && 'Aerial view skipped. '}{loading_stage}</p>}
           <div className="arrival-actions">
             {!error && !skipping_arrival && <button onClick={() => skip_arrival_ref.current?.()}>
               Skip aerial view
             </button>}
-            <button onClick={on_exit}>Back to site</button>
+            <button onClick={() => on_exit()}>Back to site</button>
           </div>
         </div>
         <div className="arrival-credit">
@@ -946,7 +946,7 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
             <button aria-expanded={controls_open} aria-controls="game-controls"
               aria-label={controls_open ? 'Close controls' : 'Controls'} title="Controls"
               onClick={() => set_controls_open(!controls_open)}><Icon name="controls" size={18} /></button>
-            <button onClick={on_exit} aria-label="Exit to site"><Icon name="close" size={18} /></button>
+            <button onClick={() => on_exit(true)} aria-label="Exit to site"><Icon name="close" size={18} /></button>
           </div>
         </div>
         <div className="figure-switch game-figure-switch" role="group" aria-label="Figure appearance">
@@ -992,7 +992,7 @@ function ControlKey({ code, title, pressed, on_control }) {
   );
 }
 
-function Landing({ leaving, on_play, on_left }) {
+function Landing({ leaving, has_played, on_play, on_left }) {
   return <div className={`entry-page ${leaving ? 'departing' : ''}`} id="top" inert={leaving}
     onAnimationEnd={event => { if (event.target === event.currentTarget && leaving) on_left(); }}>
     <SiteHeader current="playground">
@@ -1002,9 +1002,14 @@ function Landing({ leaving, on_play, on_left }) {
       <div className="entry-copy">
         <div className="eyebrow">THE INTERACTIVE ROBOTICS PLAYGROUND</div>
         <h1>Step into<br /><span>your world.</span></h1>
-        <p>A real walking policy. A world to explore.<br />All in your browser.</p>
+        <p>Guide a robot around a two-floor apartment.<br />Use the keyboard or click where you want it to go.</p>
         <button className="entry-play" onClick={on_play}><Icon name="play" size={19} /> Play <span>↗</span></button>
         <div className="entry-keys"><span>WASD to move</span><i /> <span>V to change view</span></div>
+        {has_played && <section className="entry-explore" aria-labelledby="entry-explore-title">
+          <h2 id="entry-explore-title">Curious how the robot moves?</h2>
+          <p>See how our robot walks, sits and gets up. Then explore models from other robotics projects.</p>
+          <a href={SITE_BASE + 'how-it-works/#policy-explorer'}>Explore robot movement <span aria-hidden="true">↗</span></a>
+        </section>}
       </div>
     </main>
     <footer className="entry-footer"><span>Real physics. Learned locomotion.</span><a href={`${SITE_BASE}how-it-works/`}>See how it works <span>↗</span></a></footer>
@@ -1014,6 +1019,7 @@ function Landing({ leaving, on_play, on_left }) {
 function App() {
   const arrival_ref = useRef(null);
   const [entered, set_entered] = useState(false);
+  const [has_played, set_has_played] = useState(false);
   const [landing_visible, set_landing_visible] = useState(true);
   function preload_arrival() {
     if (!arrival_ref.current) {
@@ -1026,7 +1032,8 @@ function App() {
     preload_arrival();
     return () => { arrival_ref.current?.then(preview => preview.dispose()).catch(() => {}); };
   }, []);
-  function exit() {
+  function exit(finished_playing = false) {
+    if (finished_playing) set_has_played(true);
     if (document.pointerLockElement) document.exitPointerLock();
     set_entered(false);
     set_landing_visible(true);
@@ -1039,7 +1046,7 @@ function App() {
   }
   return <>
     {entered && <Playground on_exit={exit} entry_complete={!landing_visible} arrival_promise={arrival_ref.current} />}
-    {landing_visible && <Landing leaving={entered} on_play={play} on_left={() => set_landing_visible(false)} />}
+    {landing_visible && <Landing leaving={entered} has_played={has_played} on_play={play} on_left={() => set_landing_visible(false)} />}
   </>;
 }
 
