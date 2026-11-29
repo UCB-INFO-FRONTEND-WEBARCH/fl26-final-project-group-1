@@ -73,6 +73,13 @@ reinforcement learning models and shows their names, publishers, update dates,
 and links to the model cards and file lists. These models are examples from the Hub.
 The playground runs its bundled Lite Pro policies separately.
 
+### Recorded demo
+
+The opt-in `?demo=rest&seed=6` page shows the recorded "Take a rest" sequence.
+It uses scripted task and route planning over the same learned walking and sitting
+policies. The default URL keeps the regular playground and challenge interface.
+See [demo details and recording commands](demo/qual/README.md).
+
 ### Regenerate explainer recordings
 
 To regenerate the three seeded recordings (a stair descent, a get-up, and sitting down and standing up), run:
@@ -189,6 +196,7 @@ See [navigation](docs/NAVIGATION.md) for the planner, transfer stages, and limit
 | Shift + movement key | Double movement and turning commands while held |
 | M | Expand or close the map; Escape also closes it |
 | Teleport | Drag the robot onto open floor in the map, or click a destination |
+| Challenge (flag button) | Open the timed course, personal best and recent runs |
 | F near a supported seat | Line up and sit; F again stands up. Clicking an armchair also routes to it |
 | Space | Pause / resume physics |
 | R | Reset robot, controller memory, trail, and session counters |
@@ -251,8 +259,27 @@ Select Resume to continue.
 
 Clearance-aware Theta* routes and a velocity follower add click-to-go navigation.
 Cross-floor routes attempt the original stair path. The asset library uses
-the complete catalog hosted on Hugging Face. Challenge scores and history remain
-future work.
+the complete catalog hosted on Hugging Face.
+
+## Timed challenge
+
+Select **Challenge** (flag) in the game bar to open the course card. **Lounge run**
+in Hephaestus visits three ground-floor checkpoints in order (Window corner,
+Reading nook, West lounge) and finishes when Lite Pro sits on the north KIVIK
+sofa. The demo apartment uses **Living loop**, which ends in its armchair.
+
+- **Start run** resets the robot to the spawn. The run starts when that reset arrives.
+- The timer uses simulation time. It stops while paused or while the tab is hidden, so slow frames do not count against you.
+- The next checkpoint shows as an amber floor ring and light column, and later ones as faint rings. The finish seat is green.
+  The minimap and full map number each checkpoint. The HUD card shows the clock, progress, the current goal and distance to it.
+- Each fall adds 5 s to the score. Resetting (R) or teleporting ends the run.
+- The results screen shows the score, raw time, falls, distance, checkpoint splits, and the difference from your personal best.
+- `localStorage` (`centoria.challenge.v1`) keeps each course's best and its last 10 runs in this browser.
+  Unavailable storage (such as a private window) only means results are not kept. **Clear history** removes them.
+
+`src/challenge.js` defines the courses and the run state machine. It is pure, so the
+same code is unit tested and checked against real physics: `scripts/verify_challenge.js`
+drives the MuJoCo + ONNX simulation through each map's course, clicking every checkpoint and then the seat.
 
 ### Furniture collisions
 
@@ -348,7 +375,8 @@ transfers, and holding after arrival; stair routes run and report their outcome.
 transfer regressions run on the explicit demo fixture. The additional Hephaestus run
 checks real floor/table/glazing rays, the mezzanine void, the elevation map with and
 without spatial grouping, standing and walking on the carpet, automatic central-aisle
-travel, pause, and reset. Physical completion of the 18 cm L stair has not been
+travel, pause, and reset. The challenge check then completes each map's timed course: every checkpoint in order,
+then sitting in the finish seat. Physical completion of the 18 cm L stair has not been
 established; it remains experimental.
 
 ## Repository layout
@@ -366,6 +394,9 @@ src/fluctlight_policy.js       Policy contracts: observations, elevation map, mo
 src/robot_controller.js        State machine: walking, stairs, falls, get-ups, and sitting
 src/seat.js                    Seat proximity, anchors, and the walk that lines up with a seat
 src/seating_layout.js          Catalog seat profiles and per-floor sitting locations
+src/challenge.js               Challenge courses, run state machine, scoring, and saved results
+src/challenge_hud.jsx          Challenge card, intro and results dialogs, and marker placement
+src/challenge_markers.js       3D checkpoint rings and light columns
 src/seating_assets.js          Generated source-mesh convex colliders for IKEA seating
 src/game_hud.css               In-game HUD and furniture interaction pane
 src/policy_constants.js        Generated constants from the Fluctlight bundle
@@ -381,6 +412,7 @@ scripts/prepare_visual_assets.js Render-only mesh simplification
 scripts/verify_policy_fixtures.js Replay the mjlab fixtures through the runtime
 scripts/verify_simulation.js   Headless MuJoCo + ONNX physics checks
 scripts/sit_check.js           Walk to the seat, sit, stand up: shared by both maps' checks
+scripts/verify_challenge.js    Complete each map's challenge course in the real simulation
 ```
 
 The bundled assets are ready to use. To swap in a newly trained checkpoint, export a

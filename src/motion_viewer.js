@@ -97,7 +97,6 @@ export class MotionViewer {
       this.meshes.push(object);
       this.robot.add(object);
     }
-    await this.select('down');
   }
 
   /** The recorded apartment's stair treads and a ground floor, at their world positions. */

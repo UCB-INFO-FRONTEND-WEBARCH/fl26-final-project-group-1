@@ -8,8 +8,6 @@
 
 **Reflection date:** November 29, 2026
 
-**Reviewed version:** [`06902a6` on `dev`](https://github.com/UCB-INFO-FRONTEND-WEBARCH/fl26-final-project-group-1/commit/06902a6)
-
 ## Original goal and outcome
 
 Our [proposal](PROPOSAL.md) described a React robotics playground inspired by the
@@ -18,29 +16,25 @@ inspect real robotics policies, and save completion times and personal bests.
 The purpose was to make learned robot control accessible without installing a
 robotics development environment.
 
-We built the interactive playground and policy explorer. The project grew from
+We built the interactive playground, timed challenge, results screen, saved run
+history, and policy explorer. The project grew from
 a gray-box room with a Unitree G1 into a furnished, two-floor apartment with
 Berkeley Lite Pro, physical furniture interactions, and an optional character
 display. That expansion gave us more opportunities to explore simulation and
-front-end design, but it also shifted work away from the original scored
-challenge.
+front-end design. We then connected the scored challenge to the same navigation
+and sitting interactions, rather than building a separate demonstration.
 
 | Proposed goal | Delivered outcome |
 | --- | --- |
 | Control a robot in an interactive course | Manual and automatic navigation, sitting, standing, fall recovery, and an experimental stair route in a furnished apartment |
 | Explore policies through an external API | A React policy explorer that retrieves public model metadata from Hugging Face |
-| Persist user-created data | Saved furniture selections in `localStorage`, with JSON export; theme preference also persists |
-| Show challenge results and personal bests | Not integrated in this snapshot; elapsed-time telemetry is available, but the playground has no challenge results screen or saved run history |
+| Persist user-created data | Personal bests and recent challenge runs, saved furniture selections with JSON export, and theme preference in `localStorage` |
+| Show challenge results and personal bests | Timed courses with ordered checkpoints, fall penalties, a finish-seat condition, results, and a best-run comparison |
 
-Challenge work is in progress separately: [PR #33](https://github.com/UCB-INFO-FRONTEND-WEBARCH/fl26-final-project-group-1/pull/33)
-adds scoring and persistence logic, [PR #34](https://github.com/UCB-INFO-FRONTEND-WEBARCH/fl26-final-project-group-1/pull/34)
-adds physical course checks, and [PR #35](https://github.com/UCB-INFO-FRONTEND-WEBARCH/fl26-final-project-group-1/pull/35)
-adds checkpoint markers. At the time of this review, those PRs are open and do
-not yet provide the complete interface in `dev`.
-
-The result is an exploration and learning environment rather than the complete
-challenge game we proposed. An important lesson was to protect the smallest
-complete user journey before expanding the world around it.
+The result combines a scored challenge with free exploration. An important
+lesson was to protect the smallest complete user journey before expanding the
+world around it. Course logic, physical completion checks, 3D markers, and the
+React results interface were developed as separate changes and then integrated.
 
 ## What the application does
 
@@ -54,6 +48,8 @@ has three main experiences:
   and press it again to stand. The default map is the Hephaestus Tower apartment
   and mezzanine. Character mode displays the robot's simulated joint motion on
   an avatar while the robot continues to supply physics and contacts.
+  The Challenge button starts an ordered checkpoint course that finishes in a
+  supported seat and shows results against the saved personal best.
 - **How it works:** Explore the control loop, elevation sensing, training,
   navigation, and recovery through interactive diagrams and recorded 3D motion.
   Playback starts paused, stops outside the viewport, and supports reduced motion.
@@ -85,6 +81,11 @@ lifecycle as part of the interface, not just display the successful JSON respons
 The IKEA dataset and character also load from external hosts, but those are file
 downloads, separate from the model-metadata API integration. Keeping that
 distinction clear helped us describe what the application actually uses.
+
+The challenge stores each course's personal best and last ten results under
+`centoria.challenge.v1`. The clock uses simulation time, so pausing does not add
+to a run. The score adds five seconds per fall. Reset or teleport aborts the run;
+the results screen shows time, falls, distance, and checkpoint splits.
 
 The asset library persists the user's saved article IDs under the existing
 `roboplay-ikea-selection` key. We retained that key after renaming the project to
@@ -146,6 +147,10 @@ We learned to test the whole interaction: approach, sit, remain seated, stand,
 idle, and walk clear. A screenshot of the seated pose misses most failure cases.
 The dimensions and checks are documented in [SEATING.md](docs/SEATING.md).
 
+An attempted reduction in idle stepping worsened measured sideways stopping
+drift, so we kept the original hold behavior. Less visible movement did not mean
+better control. We learned to test stopping and idle behavior as well as walking.
+
 Floor and wall flickering was a different geometry problem: nearly coincident
 finishes competed in the depth buffer. We corrected finish depth ordering and
 wide-camera depth precision without moving collision surfaces. An initial
@@ -170,6 +175,10 @@ with the upstream runtime; full-scene checks exercise contacts and policy
 transitions. Visual checks catch issues such as camera clipping and flickering
 that numerical tests alone cannot establish.
 
+The challenge regression drives the real MuJoCo/ONNX simulation through every
+checkpoint and then sits in the finish seat in each map. This checks the complete
+task rather than just proving that the planner can find its route.
+
 Reviewable PRs helped isolate changes to assets, navigation, cameras, loading,
 and styling. `dev` is the integration and Pages deployment branch; PRs build and
 test before integration. We learned to check the deployed site as well as local
@@ -180,9 +189,9 @@ application's code license.
 
 ## Remaining work
 
-The main product gap in this snapshot is the integrated challenge loop: connect
-the pending course logic, markers, and saved results to a complete user interface.
-Stair ascent needs a better evaluated policy and full-scene regression checks.
+The challenge loop is integrated. Further work includes more courses and broader
+device and browser coverage. Stair ascent needs a better evaluated policy and
+full-scene regression checks.
 Character proportions can still cause foot sliding or surface intersections,
 and get-ups need free space. All reported robot results are from simulation;
 we have not validated these policies on hardware.
