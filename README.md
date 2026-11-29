@@ -8,6 +8,22 @@ MuJoCo simulates the robot, stairs, furniture, and elevator in the browser.
 WASD keys send velocity commands to the policy.
 The keyboard handler does not translate the robot or play a walking animation.
 
+Select **Character** below the scene to display the same motion on a VRM character.
+Select **Robot** to return to Lite Pro. The switch preserves the simulation, route,
+pause state, and camera. The character loads once, on first selection.
+Use the **+** and **−** buttons in the scene to inspect the figure at close range.
+
+Character mode reads the measured pelvis pose and 34 joint angles from MuJoCo.
+Each bone uses the corresponding robot joints in their chain order, as in
+[Lite-Motions](https://huggingface.co/spaces/Berkeley-Humanoids/Lite-Motions).
+The mode adds no IK, motion filtering, foot locking, or secondary animation.
+The character keeps its original proportions, so its feet can slide or intersect
+surfaces. The trained robot still supplies physics, contacts, and depth sensing.
+
+The public character is NAI by -T.K.-, from the Lite-Motions Space, with authorization for RoboPlay visitor use.
+`src/character_asset.js` pins its source URL and hash. The app loads the original
+file from its host and does not include a copy in the Pages artifact.
+
 ## Run locally
 
 Use Node.js 18.19+ and npm. Use a recent desktop browser with WebGL 2 and
@@ -24,6 +40,25 @@ the local server. The application runs without a Python server, API key, GPU,
 external inference endpoint, or cross-origin isolation headers.
 The first page load transfers approximately 40 MB of uncompressed robot and runtime assets.
 The browser can cache these assets for later loads.
+
+### How it works
+
+Open `/how-it-works/`, or select **How it works** in the header. The page explains
+the S3 control loop, depth input, training method, stair contacts, and navigation.
+Use the recorded 3D motion player, command sliders, and diagrams to explore each step.
+The player shows physical policy recordings with synchronized depth images.
+It does not load MuJoCo or ONNX Runtime. Playback starts paused and stops outside the viewport.
+The **Motion** control stops diagram animations. The page also respects the system preference for reduced motion.
+
+To regenerate the two seeded stair recordings, run:
+
+```bash
+node scripts/record_explainer.js
+```
+
+The script checks that both routes finish without a fall. It writes poses, policy
+depth images, and source metadata to `public/assets/explainer/`. The page loads
+the ascent recording first and fetches the descent recording when you select it.
 
 ### Asset library
 
@@ -97,7 +132,7 @@ When you release a movement input, the controller requests zero velocity.
 The policy continues to balance the robot, which can still take small steps or drift.
 
 When the window loses focus, the application clears held inputs.
-When you hide the page or open the explanation dialog, the application pauses physics.
+When you hide the page, the application pauses physics.
 Select Resume to continue.
 
 ## Scene and robot
