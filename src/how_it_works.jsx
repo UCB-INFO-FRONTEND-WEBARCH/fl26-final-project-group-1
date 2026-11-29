@@ -18,6 +18,11 @@ const POLICY_DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZon
 const CHAPTERS = [['motion', 'The motion'], ['control', 'The control loop'], ['learning', 'The learning'],
   ['recovery', 'The recovery'], ['terrain', 'The stairs'], ['navigation', 'The route'], ['evidence', 'The evidence'],
   ['policy-explorer', 'Policy explorer']];
+const CLIPS = [
+  { id: 'down', tab: 'Stairs ↘', title: 'Walk', description: 'See Lite Pro read the steps ahead as it walks downstairs.' },
+  { id: 'sit', tab: 'Sit ↓', title: 'Sit', description: 'Watch it lower itself onto a seat and stand back up.' },
+  { id: 'getup', tab: 'Get up ↑', title: 'Get up', description: 'See how it gets back on its feet after a fall.' },
+];
 const POLICY_LABELS = { walk: 'Walk · flat ground', walk_stairs: 'Walk · stairs', falling: 'Falling · motors hold',
   getup_supine: 'Get up · from the back', getup_prone: 'Get up · from the front',
   sit_down: 'Sit · chair clip, sitting down', seated: 'Sit · holding the seated frame', stand_up: 'Sit · chair clip, standing up' };
@@ -29,49 +34,49 @@ function SectionHeading({ number, label, title, children }) {
   </div>;
 }
 
-function MotionPlayer({ motion_enabled }) {
+function MotionPlayer({ motion_enabled, direction, on_clip }) {
   const container_ref = useRef(null);
   const depth_ref = useRef(null);
-  const viewer_ref = useRef(null);
-  const [direction, set_direction] = useState('down');
+  const [viewer, set_viewer] = useState(null);
   const [playing, set_playing] = useState(false);
   const [frame, set_frame] = useState({ loading: true, time: 0, duration: 0 });
   const [error, set_error] = useState('');
   useEffect(() => {
     let active = true;
-    let viewer;
+    let instance;
     import('./motion_viewer.js').then(async ({ MotionViewer }) => {
       if (!active) return;
-      viewer = new MotionViewer(container_ref.current, depth_ref.current,
+      instance = new MotionViewer(container_ref.current, depth_ref.current,
         next => { if (active) set_frame(next); });
-      viewer_ref.current = viewer;
-      await viewer.load();
+      await instance.load();
+      if (active) set_viewer(instance);
     }).catch(exception => { if (active) set_error(exception.message); });
-    return () => { active = false; viewer?.dispose(); };
+    return () => { active = false; instance?.dispose(); };
   }, []);
   useEffect(() => {
-    if (!motion_enabled) { set_playing(false); viewer_ref.current?.set_playing(false); }
-  }, [motion_enabled]);
-  async function change_direction(value) {
-    if (!viewer_ref.current?.manifest) return;
-    set_direction(value);
+    if (!motion_enabled) { set_playing(false); viewer?.set_playing(false); }
+  }, [motion_enabled, viewer]);
+  useEffect(() => {
+    if (!viewer) return;
+    let active = true;
     set_error('');
-    try { await viewer_ref.current.select(value); }
-    catch (exception) { if (exception.name !== 'AbortError') set_error(exception.message); }
-  }
+    viewer.select(direction).catch(exception => {
+      if (active && exception.name !== 'AbortError') set_error(exception.message);
+    });
+    return () => { active = false; };
+  }, [direction, viewer]);
   function toggle_playback() {
     const next = !playing;
     set_playing(next);
-    viewer_ref.current?.set_playing(next);
+    viewer?.set_playing(next);
   }
   return <figure className="ex-motion" id="motion">
     <div className="ex-stage">
       <div className="ex-stage-canvas" ref={container_ref} />
       <div className="ex-stage-top"><span className="ex-recording"><i /> Actual policy recording</span>
         <div className="ex-segmented" role="group" aria-label="Recorded clip">
-          <button aria-pressed={direction === 'down'} onClick={() => change_direction('down')} disabled={frame.loading}>Stairs ↘</button>
-          <button aria-pressed={direction === 'getup'} onClick={() => change_direction('getup')} disabled={frame.loading}>Get up ↑</button>
-          <button aria-pressed={direction === 'sit'} onClick={() => change_direction('sit')} disabled={frame.loading}>Sit ↓</button>
+          {CLIPS.map(clip => <button key={clip.id} aria-pressed={direction === clip.id}
+            onClick={() => on_clip(clip.id)} disabled={frame.loading}>{clip.tab}</button>)}
         </div>
       </div>
       <div className="ex-stage-label"><span>BERKELEY HUMANOIDS</span><strong>Lite Pro</strong><small>{POLICY_LABELS[frame.policy] || 'Fluctlight PPO'}</small></div>
@@ -91,12 +96,12 @@ function MotionPlayer({ motion_enabled }) {
       <label className="ex-scrub"><span className="ex-sr-only">Recorded motion time</span>
         <input type="range" aria-label="Recorded motion time" min="0" max={frame.duration || 1} step="0.1" value={frame.time}
           disabled={frame.loading || !!error} onChange={event => {
-            set_playing(false); viewer_ref.current?.set_playing(false);
-            viewer_ref.current?.seek(Number(event.target.value));
+            set_playing(false); viewer?.set_playing(false);
+            viewer?.seek(Number(event.target.value));
           }} /></label>
       <output className="ex-time">{frame.time.toFixed(1)} <span>/ {frame.duration.toFixed(1)} s</span></output>
     </div>
-    <figcaption>Press play or drag the timeline. The recordings run the playground’s policies with physical contacts in the demo
+    <figcaption>Press play or drag the timeline. The recordings use the same policies as the playground, recorded in the test
       apartment: its straight stair (11 cm risers), its living-room floor, and the Lite Pro seat.<br />The 3D view shows the stairs, the seat and the ground floor only. The label names the policy in control.</figcaption>
   </figure>;
 }
@@ -288,21 +293,21 @@ function NavigationExplanation() {
     <SectionHeading number="05" label="THE ROUTE" title={<>Plan the route.<br /><span>Let the policy walk it.</span></>}>
       A destination needs two systems: a route planner for free space and a policy for balance.
     </SectionHeading>
-    <div className="ex-route-panel"><div className="ex-route-copy"><span className="ex-kicker">TWO FLOORS · TWO CONNECTORS</span>
-      <h3>Choose how to change floors.</h3><p>Theta* finds routes around walls and furniture on each floor. It checks straight paths across a 10 cm grid.</p>
+    <div className="ex-route-panel"><div className="ex-route-copy"><span className="ex-kicker">BETWEEN FLOORS</span>
+      <h3>How the robot changes floors.</h3><p>Theta* finds routes around walls and furniture on each floor. It checks straight paths across a 10 cm grid.</p>
       <p>The route follower sends velocity commands at 50 Hz. The walking policy handles every foot contact.</p>
       <div className="ex-segmented" role="group" aria-label="Explain cross-floor route">
         {['stairs', 'elevator'].map(value => <button key={value} aria-pressed={connector === value}
-          onClick={() => { set_connector(value); set_phase(0); }}>{value === 'stairs' ? 'Stairs' : 'Elevator'}</button>)}
+          onClick={() => { set_connector(value); set_phase(0); }}>{value === 'stairs' ? 'Stairs' : 'Elevator · test apartment'}</button>)}
       </div>
       <p className="ex-route-note">{connector === 'stairs' ? 'The follower keeps a steady heading along the stair center. The stairs policy descends; climbs and turning landings remain experimental.'
-        : 'The lift carries the robot through physical contact. Gates close during travel, and a velocity command holds the cabin center.'}</p>
+        : 'The test apartment has an elevator. The public Hephaestus playground uses stairs. In the elevator, the robot holds its position while the cabin moves.'}</p>
     </div><div className="ex-route-visual">
       <svg viewBox="0 0 480 285" role="img" aria-label={`Cross-floor route with the ${connector}. Highlighted phase: ${phases[phase]}. This diagram explains the route stages.`}>
         <defs><pattern id="route-grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#d8e3ef" strokeWidth=".5" /></pattern></defs>
         <path d="M35 245H310L445 185H170Z" fill="url(#route-grid)" stroke="#c6d6e8" />
         <path d="M35 125H310L445 65H170Z" fill="#f3f7fc" fillOpacity=".8" stroke="#c6d6e8" />
-        <text x="36" y="271">GROUND FLOOR</text><text x="36" y="105">UPPER FLOOR · 2.64 m</text>
+        <text x="36" y="271">GROUND FLOOR</text><text x="36" y="105">UPPER FLOOR</text>
         {connector === 'stairs' ? Array.from({ length: 8 }, (_, index) => <path key={index}
           d={`M${215 + index * 14} ${219 - index * 17}h44v-17h-30`} fill="#d9e7f7" stroke="#8aaed8" />)
           : <><path d="M280 73v147h70V73" fill="#dce8f5" fillOpacity=".45" stroke="#a1bad7" strokeDasharray="4 4" />
@@ -317,7 +322,7 @@ function NavigationExplanation() {
       </svg>
       <div className="ex-route-phases" role="group" aria-label="Route stages">{phases.map((name, index) => <button key={name}
         aria-pressed={phase === index} onClick={() => set_phase(index)}><span>0{index + 1}</span>{name}</button>)}</div>
-      <span className="ex-footnote">Select a stage to trace the route. Diagram only.</span>
+      <span className="ex-footnote">Select a stage to trace the route. This diagram is schematic.</span>
     </div></div>
   </section>;
 }
@@ -350,7 +355,7 @@ function Evidence() {
   </section>;
 }
 
-function PolicyExplorer() {
+function PolicyExplorer({ on_clip }) {
   const [models, set_models] = useState(null);
   const [error, set_error] = useState(false);
   const [attempt, set_attempt] = useState(0);
@@ -378,9 +383,19 @@ function PolicyExplorer() {
   }, [attempt]);
 
   return <section className="ex-section" id="policy-explorer">
-    <SectionHeading number="07" label="HUGGING FACE HUB" title="Policy explorer">
-      Browse public humanoid reinforcement learning policies from Hugging Face. These are examples from other projects.
+    <SectionHeading number="07" label="POLICY EXPLORER" title="Meet the policies behind our robot">
+      A policy tells the robot how to move. Pick an action to see a recording of our Lite Pro using one of its policies.
     </SectionHeading>
+    <ul className="ex-policy-grid ex-robot-clips">
+      {CLIPS.map(clip => <li key={clip.id}>
+        <a href="#motion" onClick={() => on_clip(clip.id)}>{clip.title} <span aria-hidden="true">↑</span></a>
+        <p>{clip.description}</p>
+      </li>)}
+    </ul>
+    <div className="ex-hub-heading">
+      <h3>Explore models from other projects</h3>
+      <p>See what other teams have built. These public humanoid robot models come from the Hugging Face Hub.</p>
+    </div>
     {error ? <div className="ex-policy-status">
       <p role="status">The policy explorer could not reach Hugging Face.</p>
       <button className="secondary-button" type="button" onClick={() => {
@@ -425,7 +440,10 @@ function PlaygroundControls() {
 function HowItWorks() {
   const [motion_enabled, set_motion_enabled] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [chapter, set_chapter] = useState('motion');
+  const [clip, set_clip] = useState('down');
   useEffect(() => {
+    // The section mounts in React, after the browser first resolves the URL fragment.
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const change = event => set_motion_enabled(!event.matches);
     preference.addEventListener('change', change);
@@ -449,9 +467,9 @@ function HowItWorks() {
         <h1>How Lite Pro<br /><span>finds its footing.</span></h1>
         <p>A goal. An elevation map. Learned policies that walk, sit and get up.<br />Explore what turns your input into a step.</p>
         <a className="ex-hero-link" href="#motion">Explore the motion <span aria-hidden="true">↓</span></a>
-        <a className="ex-hero-link ex-policy-link" href="#policy-explorer">Browse policies <span aria-hidden="true">↓</span></a>
+        <a className="ex-hero-link ex-policy-link" href="#policy-explorer">Browse models on Hugging Face <span aria-hidden="true">↓</span></a>
       </section>
-      <div className="ex-content"><MotionPlayer motion_enabled={motion_enabled} />
+      <div className="ex-content"><MotionPlayer motion_enabled={motion_enabled} direction={clip} on_clip={set_clip} />
         <div className="ex-quick-facts"><div><strong>{POLICY.joint_names.length}</strong><span>body joints</span></div>
           <div><strong>50<small>Hz</small></strong><span>policy updates</span></div><div><strong>200<small>Hz</small></strong><span>physics steps</span></div>
           <div><strong>21 × 21</strong><span>elevation map</span></div></div>
@@ -462,7 +480,7 @@ function HowItWorks() {
           <Icon name={motion_enabled ? 'pause' : 'play'} size={12} /> Motion {motion_enabled ? 'on' : 'off'}</button>
       </nav>
       <div className="ex-content"><ControlLoop /><Learning /><Recovery /><Terrain /><NavigationExplanation /><Evidence />
-        <PolicyExplorer />
+        <PolicyExplorer on_clip={set_clip} />
         <PlaygroundControls />
         <section className="ex-end"><span className="ex-kicker">YOUR TURN</span><h2>Give it a direction.</h2>
           <p>Click an open floor to set a goal. Use WASD to take control.</p>

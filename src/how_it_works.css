@@ -182,6 +182,12 @@
 .ex-policy-grid p, .ex-policy-status { color: #657284; font-size: 13px; }
 .ex-policy-grid p { margin: 8px 0; }
 .ex-policy-grid .ex-policy-files { font-size: 12px; }
+.ex-robot-clips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.ex-robot-clips a { font-weight: 600; }
+.ex-robot-clips li p { margin-bottom: 0; line-height: 1.55; }
+.ex-hub-heading { margin: 32px 0 16px; }
+.ex-hub-heading h3 { margin: 0 0 6px; font-size: 18px; }
+.ex-hub-heading p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .ex-controls { border-bottom: 1px solid #e8edf3; }
 .ex-controls summary { display: flex; justify-content: space-between; padding: 25px 3px; cursor: pointer; font-size: 14px; list-style: none; }
 .ex-controls summary::-webkit-details-marker { display: none; }

@@ -148,9 +148,10 @@ export function MiniMap({ telemetry, floor, on_destination, on_teleport, on_expa
           </g>}
         </g>
       </svg>
-      <div className="map-legend">
-        <i /> Berkeley Lite Pro <span>{teleport_mode ? 'Drop to teleport' : 'Click to go'}</span>
-      </div>
+      {local_view ? <p className="map-walk-hint">Click the floor to walk there</p>
+        : <div className="map-legend">
+          <i /> Berkeley Lite Pro <span>{teleport_mode ? 'Drop to teleport' : 'Click to go'}</span>
+        </div>}
     </div>
   );
 }
