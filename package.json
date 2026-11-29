@@ -8,11 +8,12 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.js",
-    "test:simulation": "node scripts/verify_simulation.js",
+    "test:simulation": "node scripts/verify_policy_parity.js && node scripts/verify_simulation.js",
     "assets:visuals": "node scripts/prepare_visual_assets.js"
   },
   "dependencies": {
     "@mujoco/mujoco": "3.17.0",
+    "@pixiv/three-vrm": "3.5.5",
     "onnxruntime-web": "1.31.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",

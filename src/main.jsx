@@ -7,6 +7,8 @@ import { Icon } from './icons.jsx';
 import { SiteHeader } from './site_header.jsx';
 import { IDLE_NAVIGATION } from './navigation.js';
 import { FLOOR_HEIGHT, ELEVATOR, STAIRS, BUILDING_BOUNDS, on_stairs } from './building.js';
+import { SITE_BASE } from './asset_paths.js';
+import { CHARACTER_ASSET } from './character_asset.js';
 import './style.css';
 
 const INITIAL_TELEMETRY = {
@@ -44,14 +46,14 @@ function MiniMap({ telemetry, floor, on_destination }) {
         <span>
           <span className="tiny-square" /> Floor plan
         </span>
-        <span>{floor === 0 ? 'Ground' : 'Upper'} · 19 × 12 m</span>
+        <span>{floor === 0 ? 'Ground' : 'Upper'} · 19 × 14 m</span>
       </div>
-      <svg viewBox="-12.5 -6.5 20 13" aria-label="Floor plan: click an open spot to set a destination" role="img"
+      <svg viewBox="-12.5 -7.5 20 15" aria-label="Floor plan: click an open spot to set a destination" role="img"
         onClick={event => {
           const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(event.currentTarget.getScreenCTM().inverse());
           on_destination([point.x, -point.y, floor]);
         }}>
-        <rect x={BUILDING_BOUNDS[0]} y="-6" width="19" height="12" rx="0.1" fill="#f3f4f6" />
+        <rect x={BUILDING_BOUNDS[0]} y={BUILDING_BOUNDS[2]} width="19" height="14" rx="0.1" fill="#f3f4f6" />
         <g transform="scale(1,-1)">
           {SCENE_WALLS.map((box) => (
             <rect
@@ -63,7 +65,7 @@ function MiniMap({ telemetry, floor, on_destination }) {
               fill="#92959d"
             />
           ))}
-          <rect className="map-stairs" x={STAIRS.opening[0]} y={STAIRS.opening[2]} width="1.8" height="5.4" fill="#b7bdc6">
+          <rect className="map-stairs" x={STAIRS.opening[0]} y={STAIRS.opening[2]} width={STAIRS.opening[1] - STAIRS.opening[0]} height={STAIRS.opening[3] - STAIRS.opening[2]} fill="#b7bdc6">
             <title>Stairway — click to attempt climbing</title>
           </rect>
           <rect x={ELEVATOR.center[0] - 0.85} y={ELEVATOR.center[1] - 0.85} width="1.7" height="1.7" fill="#b1ccec" />
@@ -105,7 +107,7 @@ function MiniMap({ telemetry, floor, on_destination }) {
         ))}
       </svg>
       <div className="map-legend">
-        <i /> Unitree G1 <span>Click to go</span>
+        <i /> Berkeley Lite Pro <span>Click to go</span>
       </div>
     </div>
   );
@@ -117,9 +119,10 @@ function App() {
   const worker_ref = useRef(null);
   const keys_ref = useRef(new Set());
   const telemetry_ref = useRef(INITIAL_TELEMETRY);
-  const speed_ref = useRef(0.5);
+  const speed_ref = useRef(0.6);
   const transfer_ref = useRef('elevator');
   const ready_ref = useRef(false);
+  const figure_request = useRef(0);
   const [telemetry, set_telemetry] = useState(INITIAL_TELEMETRY);
   const [loading, set_loading] = useState('Starting the navigation lab');
   const [ready, set_ready] = useState(false);
@@ -127,11 +130,31 @@ function App() {
   const [performance_stats, set_performance_stats] = useState(null);
   const [camera, set_camera] = useState('follow');
   const [render_quality, set_render_quality] = useState('performance');
-  const [speed, set_speed] = useState(0.5);
+  const [speed, set_speed] = useState(0.6);
   const [pressed, set_pressed] = useState(new Set());
-  const [show_info, set_show_info] = useState(false);
   const [viewed_floor, set_viewed_floor] = useState(0);
   const [transfer, set_transfer] = useState('elevator');
+  const [figure, set_figure] = useState('robot');
+  const [character_loading, set_character_loading] = useState(false);
+  const [character_error, set_character_error] = useState('');
+
+  async function change_figure(value) {
+    const request = ++figure_request.current;
+    const view = view_ref.current;
+    if (!view || !ready_ref.current) return;
+    set_character_error('');
+    set_character_loading(value === 'character' && !view.character);
+    try {
+      const applied = await view.set_appearance(value);
+      if (request !== figure_request.current) return;
+      if (applied) set_figure(value);
+    } catch (exception) {
+      if (request !== figure_request.current || exception.name === 'AbortError') return;
+      set_character_error(`${exception.message} Select Character to retry.`);
+    } finally {
+      if (request === figure_request.current) set_character_loading(false);
+    }
+  }
 
   function send_command() {
     if (!ready_ref.current) return;
@@ -243,7 +266,7 @@ function App() {
             report_error(message.message);
             break;
           case 'ready':
-            view.load_robot(message.geometries);
+            view.load_robot(message.geometries, message.character_rig);
             robot_ready = true;
             if (!furniture_ready) set_loading('Loading the IKEA apartment furniture');
             finish_loading();
@@ -325,6 +348,7 @@ function App() {
     document.addEventListener('visibilitychange', visibility_change);
     return () => {
       active = false;
+      figure_request.current++;
       window.removeEventListener('keydown', key_down);
       window.removeEventListener('keyup', key_up);
       window.removeEventListener('blur', lose_focus);
@@ -333,13 +357,6 @@ function App() {
       view?.dispose();
     };
   }, []);
-
-  useEffect(() => {
-    if (show_info) {
-      release_keys();
-      if (ready_ref.current && !telemetry_ref.current.paused && !telemetry_ref.current.fallen) toggle_pause();
-    }
-  }, [show_info]);
 
   function control_key(code, down, event) {
     event.preventDefault();
@@ -370,7 +387,6 @@ function App() {
   return (
     <div className="app-shell" id="top">
       <SiteHeader current="playground">
-        <button className="header-info" onClick={() => set_show_info(true)}>How it works</button>
         <div className={`live-status ${telemetry.paused || telemetry.fallen || error ? 'inactive' : ''}`}>
           <i />
           {status}
@@ -462,12 +478,16 @@ function App() {
               </span>
               Click a floor to walk there <span className="mouse-hint">Drag to orbit · scroll to zoom</span>
             </div>
+            <div className="scene-zoom" role="group" aria-label="Scene zoom">
+              <button aria-label="Zoom out" title="Zoom out" onClick={() => view_ref.current?.zoom(1.4)}>−</button>
+              <button aria-label="Zoom in" title="Zoom in" onClick={() => view_ref.current?.zoom(1 / 1.4)}>+</button>
+            </div>
 
             {!ready && (
               <div className="loading-overlay" role="status">
                 <div className="loading-card">
                   {error ? <Icon name="info" size={28} /> : <span className="loader" />}
-                  <h2>{error ? 'The lab could not start' : 'Getting the G1 ready'}</h2>
+                  <h2>{error ? 'The lab could not start' : 'Getting Lite Pro ready'}</h2>
                   <p>{error || loading}</p>
                   {error ? (
                     <button className="primary-button" onClick={() => window.location.reload()}>
@@ -484,7 +504,7 @@ function App() {
             {ready && telemetry.fallen && (
               <div className="fallen-banner" role="alert">
                 <Icon name="info" />
-                <span>The G1 lost its balance. Reset to try again.</span>
+                <span>Lite Pro lost its balance. Reset to try again.</span>
                 <button onClick={reset}>
                   Reset robot <kbd>R</kbd>
                 </button>
@@ -509,6 +529,12 @@ function App() {
                 Reset<kbd>R</kbd>
               </button>
             </div>
+            <div className="figure-switch" role="group" aria-label="Figure appearance">
+              {['robot', 'character'].map(value => <button key={value} aria-pressed={figure === value}
+                disabled={!ready || (value === 'character' && character_loading)} onClick={() => change_figure(value)}>
+                {value === 'robot' ? 'Robot' : 'Character'}
+              </button>)}
+            </div>
             <div className="session-stats">
               <span>
                 SESSION{' '}
@@ -523,6 +549,12 @@ function App() {
                 </strong>
               </span>
             </div>
+          </div>
+          <div className="character-status" role="status" aria-live="polite">
+            {character_loading ? 'Loading character…' : character_error || (figure === 'character' && <>
+              <a href={CHARACTER_ASSET.source} target="_blank" rel="noreferrer">{CHARACTER_ASSET.name} by {CHARACTER_ASSET.author}</a>
+              <span>Same policy · robot collisions</span>
+            </>)}
           </div>
           <div className="workspace-note">
             <span>
@@ -545,17 +577,17 @@ function App() {
               <Icon name="robot" size={34} />
             </div>
             <div>
-              <span className="eyebrow">Unitree Robotics</span>
+              <span className="eyebrow">Berkeley Humanoids</span>
               <h2>
-                G1 <span>Humanoid</span>
+                Lite Pro <span>Humanoid</span>
               </h2>
-              <p>12 actuated leg joints</p>
+              <p>34 actuated body joints</p>
             </div>
           </div>
           <div className="policy-tag">
             <i />
             {ready ? 'Learned locomotion' : 'Loading locomotion'}
-            <span>PPO / LSTM</span>
+            <span>SuperMimic / depth</span>
           </div>
 
           <section className="navigation-section">
@@ -575,7 +607,7 @@ function App() {
               disabled={!['walking', 'waiting', 'riding', 'arrived'].includes(telemetry.navigation?.status)}>
               {telemetry.navigation?.status === 'arrived' ? 'Clear route' : 'Stop navigation'} <kbd>ESC</kbd></button>
             <p className="navigation-footnote">{transfer === 'stairs'
-              ? 'Stair routes attempt the climb with the current policy. If it falls, press R to reset.'
+              ? 'The head depth camera guides stair walking. Press R to reset after a fall.'
               : 'Select Stairs or click a step to try the stairway.'}</p>
           </section>
 
@@ -702,22 +734,22 @@ function App() {
             </div>
             <p>Pick a destination or use your keys. A neural network handles balance and every step.</p>
             <div className="policy-flow">
-              <span>47 obs</span>
+              <span>2,798 obs</span>
               <span>→</span>
-              <strong>LSTM</strong>
+              <strong>CNN + MLP</strong>
               <span>→</span>
-              <span>12 actions</span>
+              <span>34 actions</span>
             </div>
-            <button className="text-button" onClick={() => set_show_info(true)}>
+            <a className="text-button" href={`${SITE_BASE}how-it-works/`}>
               How it works <span>↗</span>
-            </button>
+            </a>
           </div>
           <div className="runtime-meta">
             <span>
               POLICY <b>50 Hz</b>
             </span>
             <span>
-              PHYSICS <b>500 Hz</b>
+              PHYSICS <b>200 Hz</b>
             </span>
             <span>
               RTF <b>{telemetry.simulation_rate.toFixed(2)}×</b>
@@ -725,78 +757,6 @@ function App() {
           </div>
         </aside>
       </div>
-      {show_info && (
-        <div className="modal-backdrop" onClick={() => set_show_info(false)}>
-          <section
-            className="info-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="info-title"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') set_show_info(false);
-              if (event.key === 'Tab') {
-                const controls = event.currentTarget.querySelectorAll('button, a[href]');
-                const first = controls[0];
-                const last = controls[controls.length - 1];
-                if (event.shiftKey && document.activeElement === first) {
-                  event.preventDefault();
-                  last.focus();
-                }
-                if (!event.shiftKey && document.activeElement === last) {
-                  event.preventDefault();
-                  first.focus();
-                }
-              }
-            }}
-          >
-            <button
-              className="icon-button modal-close"
-              onClick={() => set_show_info(false)}
-              aria-label="Close information"
-              autoFocus
-            >
-              <Icon name="close" />
-            </button>
-            <span className="eyebrow">UNDER THE HOOD</span>
-            <h2 id="info-title">From a goal to a footstep.</h2>
-            <p>
-              Click a floor to plan a route around walls and furniture, including elevator transfers between
-              floors. WASD takes over with forward velocity and turning commands. Q/E adds sideways velocity. The official
-              Unitree G1 recurrent PPO policy receives these commands alongside the simulated joint states,
-              gravity direction, angular velocity, previous actions, and gait phase.
-            </p>
-            <div className="info-flow">
-              Keyboard → 47 observations → LSTM → 12 joint targets → PD torques → MuJoCo
-            </div>
-            <p>
-              The unchanged pretrained weights run at 50 Hz using ONNX Runtime Web. A PD controller applies
-              joint torques every 2 ms in MuJoCo WASM. Three.js renders lightweight meshes derived from the
-              official G1 model, using the resulting physics state.
-            </p>
-            <p>
-              The G1 has 12 active leg joints; its arms and waist are fixed in this model. Walls and furniture
-              have solid collision geometry. The visible walls are shortened for a cutaway view. Colliding can
-              make the robot fall; press R to reset. A clearance-aware Theta* planner routes around furniture
-              on each floor. The elevator physically carries the robot between floors. This walking policy
-              has not been validated for stairs. Select Stairs or click a step to attempt the climb with
-              the current policy; falls and stalls remain possible. WASD or Escape cancels the route.
-            </p>
-            <p>
-              Camera: drag to orbit, right-drag to pan, scroll to zoom, or press C to cycle views. Arrow keys
-              also drive the robot. Input clears when the window loses focus; switching tabs pauses the
-              simulation.
-            </p>
-            <a
-              href="https://github.com/unitreerobotics/unitree_rl_gym/tree/276801e46c5d433564f24658bac64f254b7d2d4b"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Official model & policy · BSD-3-Clause <Icon name="external" size={14} />
-            </a>
-          </section>
-        </div>
-      )}
     </div>
   );
 }
