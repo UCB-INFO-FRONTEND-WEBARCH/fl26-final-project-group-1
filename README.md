@@ -73,6 +73,13 @@ reinforcement learning models and shows their names, publishers, update dates,
 and links to the model cards and file lists. These models are examples from the Hub.
 The playground runs its bundled Lite Pro policies separately.
 
+### Recorded demo
+
+The opt-in `?demo=rest&seed=6` page shows the recorded "Take a rest" sequence.
+It uses scripted task and route planning over the same learned walking and sitting
+policies. The default URL keeps the regular playground and challenge interface.
+See [demo details and recording commands](demo/qual/README.md).
+
 ### Regenerate explainer recordings
 
 To regenerate the three seeded recordings (a stair descent, a get-up, and sitting down and standing up), run:
