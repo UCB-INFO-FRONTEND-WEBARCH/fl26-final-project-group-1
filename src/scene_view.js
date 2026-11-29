@@ -1,4 +1,5 @@
 import {NavigationOverlay} from './navigation_overlay.js';
+import {ChallengeMarkers} from './challenge_markers.js';
 import {configure_native_materials,freeze_native_transforms,plant_cells,stabilize_native_surfaces} from './native_render.js';
 import {load_native_finishes,apply_native_finishes} from './native_finishes.js';
 import { IS_HEPHAESTUS, MAP } from './world.js';
@@ -775,6 +776,16 @@ export class SceneView {
 
   set_navigation(navigation) {
     if (this.navigation_overlay.update(navigation)) this.needs_render = true;
+  }
+
+  /** Show challenge checkpoints; an empty list removes them. */
+  set_challenge(markers) {
+    if (!this.scene) return;
+    if (!this.challenge_markers) {
+      this.challenge_markers = new ChallengeMarkers();
+      this.scene.add(this.challenge_markers);
+    }
+    if (this.challenge_markers.update(markers)) this.needs_render = true;
   }
 
   movement_heading() {

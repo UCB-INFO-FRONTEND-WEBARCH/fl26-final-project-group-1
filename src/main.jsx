@@ -11,6 +11,8 @@ import { FLOOR_NAMES, FLOOR_HEIGHT, on_stairs } from './building.js';
 import { SITE_BASE } from './asset_paths.js';
 import { ThemeToggle } from './theme_toggle.jsx';
 import { ARRIVAL_LEVELS } from './arrival_levels.js';
+import { COURSE, IDLE_RUN, arm_run, advance_run, load_records, save_result, clear_records } from './challenge.js';
+import { ChallengeCard, ChallengeIntro, ChallengeResults, challenge_markers } from './challenge_hud.jsx';
 import './style.css';
 import './entry.css';
 import './game_hud.css';
@@ -109,6 +111,14 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
   const [teleport_floor, set_teleport_floor] = useState(0);
   const [teleport_message, set_teleport_message] = useState('Drag the robot onto open floor, or click a spot.');
   const [arrival_level, set_arrival_level] = useState({ index: 0, label: ARRIVAL_LEVELS[0].label });
+  const run_ref = useRef(IDLE_RUN);
+  const [run, set_run] = useState(IDLE_RUN);
+  const [challenge_record, set_challenge_record] = useState(() => load_records()[COURSE.id] ?? null);
+  const [challenge_intro, set_challenge_intro] = useState(false);
+  const [challenge_outcome, set_challenge_outcome] = useState(null);
+  const [challenge_notice, set_challenge_notice] = useState('');
+  const challenge_markers_key = `${run.status}:${run.next ?? 0}`;
+  useEffect(() => { view_ref.current?.set_challenge(challenge_markers(run_ref.current)); }, [challenge_markers_key, ready]);
   const expanded_map = map_open || teleport_open;
   expanded_map_ref.current = expanded_map;
   useEffect(() => { view_ref.current?.set_map_open(expanded_map); }, [expanded_map]);
@@ -284,6 +294,57 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
     change_camera(CAMERA_MODES[(CAMERA_MODES.indexOf(current) + 1) % CAMERA_MODES.length]);
   }
 
+  function update_run(next) {
+    if (next === run_ref.current) return;
+    const previous = run_ref.current;
+    run_ref.current = next;
+    if (next.status === 'finished' && previous.status !== 'finished') {
+      release_keys();
+      const outcome = save_result(next);
+      set_challenge_record(outcome.record);
+      set_challenge_outcome(outcome);
+      set_run(next);
+    } else if (next.status === 'aborted' && previous.status !== 'aborted') {
+      set_challenge_notice(`Challenge ended. ${next.reason}`);
+      run_ref.current = IDLE_RUN;
+      set_run(IDLE_RUN);
+    } else if (next.status !== previous.status || next.next !== previous.next || next.falls !== previous.falls) {
+      set_run(next);
+    }
+  }
+
+  function start_challenge() {
+    if (!ready_ref.current) return;
+    set_challenge_intro(false);
+    set_challenge_outcome(null);
+    set_challenge_notice('');
+    run_ref.current = arm_run(telemetry_ref.current);
+    set_run(run_ref.current);
+    if (['orbit', 'top'].includes(view_ref.current?.mode)) change_camera('shoulder');
+    reset();
+  }
+
+  function quit_challenge() {
+    run_ref.current = IDLE_RUN;
+    set_run(IDLE_RUN);
+    viewport_ref.current?.querySelector('canvas')?.focus({ preventScroll: true });
+  }
+
+  function open_challenge() {
+    if (!ready_ref.current) return;
+    release_keys();
+    set_challenge_notice('');
+    set_challenge_record(load_records()[COURSE.id] ?? null);
+    set_challenge_intro(true);
+  }
+
+  function close_challenge_dialog() {
+    set_challenge_intro(false);
+    set_challenge_outcome(null);
+    if (run_ref.current.status === 'finished') { run_ref.current = IDLE_RUN; set_run(IDLE_RUN); }
+    viewport_ref.current?.querySelector('canvas')?.focus({ preventScroll: true });
+  }
+
   useEffect(() => {
     entry_complete_ref.current = entry_complete;
     if (preview_ref.current) preview_ref.current.opening.entry_complete = entry_complete;
@@ -446,9 +507,11 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
                 message.telemetry.seat?.nearby?.id !== telemetry_ref.current.seat?.nearby?.id ||
                 message.telemetry.paused !== telemetry_ref.current.paused;
               telemetry_ref.current = message.telemetry;
+              update_run(advance_run(run_ref.current, message.telemetry));
               const now = performance.now();
               if (now - last_ui_time > 250 || urgent) {
                 set_telemetry(message.telemetry);
+                if (run_ref.current.status === 'running') set_run(run_ref.current);
                 set_viewed_floor(view.viewed_floor);
                 last_ui_time = now;
               }
@@ -697,7 +760,7 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
             {ready && <MiniMap telemetry={telemetry} local_view={!expanded_map}
               floor={expanded_map ? teleport_floor : viewed_floor === 'all' ? telemetry.floor : viewed_floor}
               on_destination={teleport_open ? teleport : navigate} on_teleport={teleport}
-              on_expand={toggle_map} teleport_mode={teleport_open}>
+              on_expand={toggle_map} teleport_mode={teleport_open} markers={challenge_markers(run)}>
               {expanded_map && <div className="map-tools">
                 <div className="teleport-floor-switch" role="group" aria-label="Map floor">
                   {FLOOR_NAMES.map((name, floor) => <button key={floor} aria-pressed={teleport_floor === floor}
@@ -941,6 +1004,9 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
               disabled={!ready || telemetry.fallen} onClick={toggle_pause}>
               <Icon name={telemetry.paused ? 'play' : 'pause'} size={18} /></button>
             <button aria-label="Reset robot" title="R · Reset" disabled={!ready} onClick={reset}><Icon name="reset" size={18} /></button>
+            <button className="game-challenge-button" aria-label="Challenge" title="Timed challenge"
+              disabled={!ready} aria-haspopup="dialog" onClick={open_challenge}><Icon name="flag" size={18} />
+              <span>Challenge</span></button>
             <button className="game-map-button" aria-label="Open map" aria-expanded={expanded_map} title="M · Map"
               aria-keyshortcuts="M" onClick={toggle_map}><kbd>M</kbd><Icon name="teleport" size={18} /></button>
             <button aria-expanded={controls_open} aria-controls="game-controls"
@@ -949,6 +1015,15 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
             <button onClick={() => on_exit(true)} aria-label="Exit to site"><Icon name="close" size={18} /></button>
           </div>
         </div>
+        {['arming', 'running'].includes(run.status) && !expanded_map && <ChallengeCard run={run} telemetry={telemetry}
+          best={challenge_record?.best} on_restart={start_challenge} on_quit={quit_challenge} />}
+        {challenge_notice && run.status === 'idle' && !expanded_map && <div className="challenge-notice" role="status">
+          {challenge_notice}<button onClick={open_challenge}>Try again</button>
+          <button aria-label="Dismiss" onClick={() => set_challenge_notice('')}><Icon name="close" size={13} /></button></div>}
+        {challenge_intro && <ChallengeIntro record={challenge_record} on_start={start_challenge}
+          on_close={close_challenge_dialog} on_clear={() => { clear_records(); set_challenge_record(null); }} />}
+        {challenge_outcome && <ChallengeResults outcome={challenge_outcome} on_again={start_challenge}
+          on_close={close_challenge_dialog} />}
         <div className="figure-switch game-figure-switch" role="group" aria-label="Figure appearance">
           {['robot', 'character'].map(value => <button key={value} aria-pressed={figure === value}
             disabled={!ready || (value === 'character' && character_loading)} onClick={() => change_figure(value)}>
