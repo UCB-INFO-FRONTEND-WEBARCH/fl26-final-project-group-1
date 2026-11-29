@@ -152,7 +152,9 @@ Clouds share the map's world coordinates, so they pan and zoom together. Layered
 wind curls their edges and makes them billow between dives. Santa Clara frames
 the fully lit side-street area. Building K shows a
 wider campus view and has no cloud overlay.
-The loading screen shows only imagery and source credits. Escape cancels arrival.
+The loading screen shows the current loading step. Use **Skip aerial view** to
+enter once the indoor scene is ready or **Back to site** (Escape) to cancel.
+If the aerial map or shader preparation stalls, the app enters the ready room directly.
 Each aerial stop holds for at least 0.85 seconds. The first hold starts after the
 reveal completes and extends until the closer maps, full road lights, furniture,
 robot, policy, and compiled room shaders are ready. Loading time counts toward
@@ -172,7 +174,8 @@ Click open floor to walk there automatically. Select **Mezzanine** to choose an
 upstairs destination. **Stairs · experimental** follows the original L stair;
 this apartment has no elevator. Clicking a step selects a stair destination.
 **Building** frames the full tower exterior. Orbit and Top-down cut away the
-selected floor's walls for inspection. WASD or **Escape** cancels automatic navigation. Pause preserves the
+selected floor's walls for inspection. The lower tower exterior downloads when you first select **Building**.
+WASD or **Escape** cancels automatic navigation. Pause preserves the
 route. A blue route with a white outline and destination ring stays visible
 over carpets and glazing in every camera view. Stair routes are enabled with the
 current policies: descents usually work, climbs stop at the first tall step, and a fall starts a get-up; press R to reset. Closed doors and solid furniture remain obstacles.
@@ -182,7 +185,7 @@ See [navigation](docs/NAVIGATION.md) for the planner, transfer stages, and limit
 | --- | --- |
 | W / S or ↑ / ↓ | Move along the camera view in Shoulder; forward / backward in other views |
 | A / D or ← / → | Move left / right in Shoulder; turn in other views |
-| Q / E | Strafe left / right |
+| Q / E | Hold to rotate the view left / right |
 | Shift + movement key | Double movement and turning commands while held |
 | M | Expand or close the map; Escape also closes it |
 | Teleport | Drag the robot onto open floor in the map, or click a destination |
@@ -194,9 +197,10 @@ See [navigation](docs/NAVIGATION.md) for the planner, transfer stages, and limit
 | Mouse drag / right-drag / scroll | Look around / look around / zoom in Shoulder; orbit / pan / zoom in Follow and Orbit |
 | Onscreen movement buttons | Hold for the same movement commands (also touch compatible) |
 
-Play requests mouse capture. Move it to look around; hold Alt for menus and map clicks.
-Release Alt to resume looking. Drag also works if the browser does not permit capture.
-In Shoulder view, WASD moves relative to the camera; Q/E also move sideways. Diagonal input keeps the
+Drag in the scene to look around. Select **Look** in the game controls to capture
+the mouse for free look. Press Escape or hold Alt to free it for menus and map clicks.
+Release Alt to resume capture after holding it.
+In Shoulder view, WASD moves relative to the camera. Diagonal input keeps the
 same travel speed. The robot turns toward travel, and the camera keeps its world heading while it follows.
 Drag to look around; scroll to zoom. Near the body, only the figure blurs and fades. It is hidden before
 the lens enters its torso or head. The blur pass runs only within this close range.
