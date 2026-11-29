@@ -297,6 +297,10 @@ Add `?profile=1` for live render diagnostics. [Performance notes](docs/PERFORMAN
 include the current Hephaestus/Lite Pro before-and-after measurements and benchmark
 commands. The earlier G1 measurements remain separately labeled as historical.
 
+Add `?motion=smooth` to try optional render interpolation for the robot's flat-ground
+walking poses. It draws between measured poses on a 40 ms delay. The default view
+displays the latest measured pose. Both views use the same policies and physics.
+
 ## Policy and simulation
 
 Five policies from Fluctlight (`tracker/ppo`, trained with PPO in mjlab) drive Lite Pro.

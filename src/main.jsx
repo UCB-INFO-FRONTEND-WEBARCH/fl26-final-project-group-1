@@ -370,9 +370,10 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
         const { SceneView } = await import('./scene_view.js');
         if (!active) return;
         const arrival = preview.release();
+        const smooth_motion = new URLSearchParams(window.location.search).get('motion') === 'smooth';
         view = new SceneView(viewport_ref.current, set_performance_stats, navigate, arrival.renderer, () => {
           if (movement_held()) send_command();
-        });
+        }, { smooth_motion });
         view.on_seat = id => toggle_seat(id);
         view.on_tower_context = set_tower_context_status;
         view_ref.current = view;

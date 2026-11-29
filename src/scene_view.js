@@ -10,6 +10,7 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { create_model_loader, dispose_model } from './model_assets.js';
 import { SITE_BASE, IKEA_BASE, model_path } from './asset_paths.js';
 import { ROBOT_POSE_SIZE } from './robot_assets.js';
+import { RobotMotion } from './robot_motion.js';
 import { CHARACTER_ASSET } from './character_asset.js';
 import { ShoulderCamera } from './shoulder_camera.js';
 import { FigureFocus, figure_opacity } from './figure_focus.js';
@@ -50,11 +51,12 @@ async function fetch_native_glb(file, signal) {
 }
 
 export class SceneView {
-  constructor(container, on_metrics, on_destination, renderer, on_camera_change) {
+  constructor(container, on_metrics, on_destination, renderer, on_camera_change, { smooth_motion = false } = {}) {
     this.container = container;
     this.on_metrics = on_metrics;
     this.on_destination = on_destination;
     this.on_camera_change = on_camera_change;
+    this.smooth_motion = smooth_motion;
     this.figure_focus = new FigureFocus();
     this.render_samples = [];
     this.render_count = 0;
@@ -529,6 +531,7 @@ export class SceneView {
       this.robot_meshes.push(mesh);
       this.scene.add(mesh);
     }
+    if (this.smooth_motion) this.robot_motion = new RobotMotion(this.robot_meshes);
   }
 
   async set_appearance(appearance) {
@@ -570,6 +573,15 @@ export class SceneView {
     this.robot_marker.visible = this.robot_shadow.visible = visible;
   }
 
+  apply_robot_frame(transforms) {
+    for (let index = 0; index < this.robot_meshes.length; index++) {
+      const t = transforms.subarray(index * 12, index * 12 + 12);
+      this.robot_meshes[index].matrix.set(t[3], t[4], t[5], t[0], t[6], t[7], t[8], t[1],
+        t[9], t[10], t[11], t[2], 0, 0, 0, 1);
+      this.robot_meshes[index].matrixWorldNeedsUpdate = true;
+    }
+  }
+
   update_frame(transforms, telemetry) {
     this.needs_render = true;
     this.paused = telemetry.paused || telemetry.fallen;
@@ -584,12 +596,14 @@ export class SceneView {
     }
     this.lift_moving = telemetry.elevator?.moving || false;
     if ((this.mode === 'follow' || this.mode === 'shoulder') && this.viewed_floor !== this.current_floor) this.set_floor(this.current_floor);
-    for (let index = 0; index < this.robot_meshes.length; index++) {
-      const t = transforms.subarray(index * 12, index * 12 + 12);
-      this.robot_meshes[index].matrix.set(t[3], t[4], t[5], t[0], t[6], t[7], t[8], t[1],
-        t[9], t[10], t[11], t[2], 0, 0, 0, 1);
-      this.robot_meshes[index].matrixWorldNeedsUpdate = true;
+    const smooth_walk = this.robot_motion && !this.arrival && !this.paused &&
+      telemetry.mode === 'walk' && telemetry.policy === 'walk';
+    const snap = !smooth_walk || !this.has_robot_pose || teleported || telemetry.time < 0.02;
+    if (snap) {
+      this.robot_motion?.clear();
+      this.apply_robot_frame(transforms);
     }
+    if (smooth_walk) this.robot_motion.push(transforms, performance.now());
     this.latest_robot_pose.set(transforms.subarray(this.robot_meshes.length * 12));
     this.robot_rotation.set(this.latest_robot_pose[4], this.latest_robot_pose[5],
       this.latest_robot_pose[6], this.latest_robot_pose[3]).normalize();
@@ -992,6 +1006,7 @@ export class SceneView {
     if (document.hidden || (this.paused && !this.needs_render && !camera_changed)) return;
     if (this.arrival_map) this.arrival_map.render(this.renderer, this.scene, this.camera, this.arrival, this.reduced_motion ? 0 : seconds);
     else {
+      if (this.appearance === 'robot') this.robot_motion?.draw(time);
       const figures = this.appearance === 'character' ? [this.character.object] : this.robot_meshes;
       this.figure_focus.render(this.renderer, this.scene, this.camera, figures,
         figure_opacity(this.camera.position, this.robot_position, this.robot_rotation));
@@ -1010,6 +1025,7 @@ export class SceneView {
         pixel_ratio: this.renderer.getPixelRatio(),
         arrival_handoff: this.arrival_handoff,
         camera_heading: this.movement_heading(),
+        ...(this.robot_motion ? { interpolated_robot_frames: this.robot_motion.interpolated_frames } : {}),
         figure_opacity: figure_opacity(this.camera.position, this.robot_position, this.robot_rotation),
         render_count: this.render_count,
         render_suspended: false,
