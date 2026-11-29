@@ -48,6 +48,8 @@ has three main experiences:
   and press it again to stand. The default map is the Hephaestus Tower apartment
   and mezzanine. Character mode displays the robot's simulated joint motion on
   an avatar while the robot continues to supply physics and contacts.
+  The Challenge button starts an ordered checkpoint course that finishes in a
+  supported seat and shows results against the saved personal best.
 - **How it works:** Explore the control loop, elevation sensing, training,
   navigation, and recovery through interactive diagrams and recorded 3D motion.
   Playback starts paused, stops outside the viewport, and supports reduced motion.
