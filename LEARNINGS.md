@@ -67,16 +67,23 @@ state machine. We do not train policies in the website.
 
 The policy explorer on **How it works → Browse policies** calls the public
 [Hugging Face Hub Models API](https://huggingface.co/docs/hub/en/api), using
-`GET https://huggingface.co/api/models` with a humanoid reinforcement-learning
-search. It shows model names, publishers, update dates, and links to model cards
-and file lists. The implementation is in [how_it_works.jsx](src/how_it_works.jsx).
-These results are for exploration; selecting a model does not replace the
-playground's bundled policies.
+`GET https://huggingface.co/api/models`. It started as a single humanoid
+reinforcement-learning search. It now builds the query from the visitor's
+choices. A search box and topic chips set `search`, a toggle between
+reinforcement learning and robotics sets `filter`, and a menu sets `sort` to
+downloads, likes, or last update. **Load more** follows the cursor in the
+response's `Link` header. Cards show the model name, publisher, update date,
+downloads, likes, library, and links to the model card and file list. The
+implementation is in [policy_explorer.jsx](src/policy_explorer.jsx) and
+[policy_explorer_data.js](src/policy_explorer_data.js). These results are for
+exploration; selecting a model does not replace the playground's bundled
+policies.
 
 The request runs without an API key. We handle loading, empty results, failed
 responses, a ten-second timeout, and retry. Effect cleanup cancels an outstanding
-request when the component unmounts. This taught us to treat the request's
-lifecycle as part of the interface, not just display the successful JSON response.
+request when the component unmounts or the query changes. This taught us to treat
+the request's lifecycle as part of the interface, not just display the successful
+JSON response.
 
 The IKEA dataset and character also load from external hosts, but those are file
 downloads, separate from the model-metadata API integration. Keeping that
@@ -91,8 +98,12 @@ The asset library persists the user's saved article IDs under the existing
 `roboplay-ikea-selection` key. We retained that key after renaming the project to
 Centoria so existing selections would survive. The library validates stored IDs
 and handles unreadable or unavailable storage. JSON export provides a portable
-copy. Theme preference uses `centoria-theme`. These choices are local to the
-browser; there is no account or cross-device synchronization.
+copy. Theme preference uses `centoria-theme`. The policy explorer stores the last
+search, category, and sort under `centoria.policy-explorer.v1`. The same key caches
+each Hub response for one hour, keeping at most 20, so a revisit shows results at
+once. If Hugging Face cannot be reached, the explorer shows the saved results with
+the time they were saved. These choices are local to the browser; there is no account
+or cross-device synchronization.
 
 ## What we learned
 
@@ -132,6 +143,22 @@ lower tower facade is deferred until needed. Required resources can hold the
 first stop rather than letting the camera enter an incomplete room. Retry and
 exit remain available when loading fails. We also learned to reveal night lights
 with their map and version asset requests to avoid stale deployment caches.
+
+### Stored data and late responses are inputs too
+
+The policy explorer upgrade showed that browser storage can fail. Our first
+version read `window.localStorage` in a default parameter. When a browser blocks
+site data, merely reading that property throws `SecurityError`. That crashed the
+whole How it works page, which the original explorer, without storage, never did.
+A corrupt cache entry could crash it as well. We now resolve storage inside a
+`try`, re-validate cached models and paging links before use, and fall back to
+defaults. A unit test covers each case.
+
+Requests can also finish in the wrong order. If the visitor changes the sort while
+**Load more** is running, the late page belongs to the old query. Each new query
+aborts the previous request, and a page is appended only if its query is still
+current. A review before merging found the storage crash. We had tested the
+storage methods failing, but not the property itself throwing.
 
 ### Visual geometry and physical geometry must agree
 
