@@ -1,5 +1,15 @@
 # Third-party assets and libraries
 
+## Project code
+
+All original code written for Centoria is dedicated to the public domain under
+[CC0 1.0 Universal](LICENSE). This includes the original application code, tests,
+tooling scripts, styles, and shaders.
+
+Third-party code, dependencies, models, policies, motion clips, imagery, fonts,
+catalog data, and derived asset data retain their existing licenses and permissions
+described below. The project's CC0 dedication does not replace those terms.
+
 ## Berkeley Lite Pro model and policies
 
 The policies come from Fluctlight (`tracker/ppo`), Berkeley Humanoids' policy repository, whose code is MIT-licensed.
@@ -17,7 +27,7 @@ The policies come from Fluctlight (`tracker/ppo`), Berkeley Humanoids' policy re
   `public/assets/lite_pro/policies/sit.clips.bin` holds, per frame, the clip's goal pose (as the policy reads it),
   the reference chest and pelvis poses, and the reference joints of `sit_on_chair_start_R_003_A101` (sitting down)
   and `sit_on_chair_stop_R_001_A101` (standing up). The project owner included them for this course prototype; they
-  are not covered by this repository's MIT license.
+  are not covered by this repository's CC0 dedication.
 - The Lite Pro MJCF and meshes come from
   [lite_description](https://github.com/berkeley-humanoids/lite_description) 0.5.0, under MIT; its full license is in
   `public/assets/lite_pro/ROBOT_LICENSE`. `robot.xml` is the model as mjlab compiles it for the walking task, with the

@@ -448,4 +448,8 @@ npm run assets:visuals
 npm run test:simulation
 ```
 
-See [THIRD_PARTY.md](THIRD_PARTY.md) for attribution and license locations.
+## License
+
+All original Centoria source code is dedicated to the public domain under
+[CC0 1.0 Universal](LICENSE). Third-party code and assets retain their own terms;
+see [THIRD_PARTY.md](THIRD_PARTY.md) for attribution and license locations.
