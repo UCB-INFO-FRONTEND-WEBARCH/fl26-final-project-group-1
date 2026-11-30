@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SiteHeader } from './site_header.jsx';
 import { Icon } from './icons.jsx';
+import { HubPolicyBrowser } from './policy_explorer.jsx';
 import { SITE_BASE } from './asset_paths.js';
 import { POLICY } from './policy_constants.js';
 import { FLOOR_HEIGHT, STAIRS } from './building.js';
@@ -12,9 +13,6 @@ import './how_it_works.css';
 const POLICY_DOC = 'https://github.com/UCB-INFO-FRONTEND-WEBARCH/fl26-final-project-group-1/blob/main/docs/POLICY.md';
 const MJLAB = 'https://github.com/mujocolab/mjlab';
 const HOST = 'https://arxiv.org/abs/2502.08378';
-const HUB = 'https://huggingface.co';
-const POLICY_SEARCH = `${HUB}/api/models?search=humanoid&filter=reinforcement-learning&sort=downloads&direction=-1&limit=6&full=true`;
-const POLICY_DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const CHAPTERS = [['motion', 'The motion'], ['control', 'The control loop'], ['learning', 'The learning'],
   ['recovery', 'The recovery'], ['terrain', 'The stairs'], ['navigation', 'The route'], ['evidence', 'The evidence'],
   ['policy-explorer', 'Policy explorer']];
@@ -356,32 +354,6 @@ function Evidence() {
 }
 
 function PolicyExplorer({ on_clip }) {
-  const [models, set_models] = useState(null);
-  const [error, set_error] = useState(false);
-  const [attempt, set_attempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function load_policies() {
-      try {
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
-        const response = await fetch(POLICY_SEARCH, { signal });
-        if (!response.ok) throw new Error(`Hugging Face: ${response.status}`);
-        const results = await response.json();
-        if (!Array.isArray(results)) throw new Error('Invalid Hugging Face model list');
-        if (!controller.signal.aborted) {
-          set_models(results.filter(model => typeof model?.id === 'string' && /^[\w.-]+\/[\w.-]+$/.test(model.id)));
-        }
-      } catch {
-        if (!controller.signal.aborted) set_error(true);
-      }
-    }
-
-    load_policies();
-    return () => controller.abort();
-  }, [attempt]);
-
   return <section className="ex-section" id="policy-explorer">
     <SectionHeading number="07" label="POLICY EXPLORER" title="Meet the policies behind our robot">
       A policy tells the robot how to move. Pick an action to see a recording of our Lite Pro using one of its policies.
@@ -394,29 +366,9 @@ function PolicyExplorer({ on_clip }) {
     </ul>
     <div className="ex-hub-heading">
       <h3>Explore models from other projects</h3>
-      <p>See what other teams have built. These public humanoid robot models come from the Hugging Face Hub.</p>
+      <p>See what other teams have built. These public robot models come from the Hugging Face Hub.</p>
     </div>
-    {error ? <div className="ex-policy-status">
-      <p role="status">The policy explorer could not reach Hugging Face.</p>
-      <button className="secondary-button" type="button" onClick={() => {
-        set_error(false);
-        set_attempt(previous => previous + 1);
-      }}>Retry</button>
-    </div> : models === null ? <p role="status" className="ex-policy-status">Loading policies from Hugging Face…</p>
-      : models.length === 0 ? <p role="status" className="ex-policy-status">No matching policies found.</p>
-      : <ul className="ex-policy-grid">{models.map(model => {
-        const [owner, name] = model.id.split('/');
-        const href = `${HUB}/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
-        const updated = Date.parse(model.lastModified);
-        return <li key={model.id}>
-          <a href={href} target="_blank" rel="noreferrer">{name} <Icon name="external" size={12} /></a>
-          <p>{model.author || owner}</p>
-          {Number.isFinite(updated) && <p>Updated <time dateTime={model.lastModified}>{POLICY_DATE.format(updated)}</time></p>}
-          {Array.isArray(model.siblings) && <a className="ex-policy-files" href={`${href}/tree/main`} target="_blank" rel="noreferrer">
-            Browse files ({model.siblings.length})
-          </a>}
-        </li>;
-      })}</ul>}
+    <HubPolicyBrowser />
   </section>;
 }
 
