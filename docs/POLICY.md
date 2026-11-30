@@ -182,7 +182,8 @@ In the apartments:
 
 A newer stairs policy that keeps its heading on climbs (`Lite-Pro-Velocity-Motion-Heading`) is in training.
 
-Policies and controller: Fluctlight, MIT-licensed code. The walking policies learned from LAFAN1 motions (Ubisoft La
-Forge, CC BY-NC-ND 4.0). The sit policy tracks BONES-SEED chair clips retargeted to Lite Pro; the two it uses ship
+Upstream policy training and export code: Fluctlight, MIT-licensed. The original browser runtime and controller
+written for Centoria are covered by [CC0 1.0 Universal](../LICENSE). The walking policies learned from LAFAN1
+motions (Ubisoft La Forge, CC BY-NC-ND 4.0). The sit policy tracks BONES-SEED chair clips retargeted to Lite Pro; the two it uses ship
 with the app for this course prototype and are not MIT-licensed. Robot description and meshes: MIT. See
 [THIRD_PARTY.md](../THIRD_PARTY.md).
