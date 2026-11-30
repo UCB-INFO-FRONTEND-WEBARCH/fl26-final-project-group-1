@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PREFS, build_search_url, parse_next_link, normalize_models } from '../src/policy_explorer_data.js';
+import {
+  DEFAULT_PREFS, STORAGE_KEY, build_search_url, parse_next_link, normalize_models,
+  load_prefs, save_prefs, read_cache, write_cache,
+} from '../src/policy_explorer_data.js';
+
+function memory_storage() {
+  const items = new Map();
+  return {
+    getItem: key => (items.has(key) ? items.get(key) : null),
+    setItem: (key, value) => { items.set(key, String(value)); },
+    removeItem: key => { items.delete(key); },
+  };
+}
+
+function throwing_storage() {
+  const fail = () => { throw new Error('storage disabled'); };
+  return { getItem: fail, setItem: fail, removeItem: fail };
+}
 
 test('builds the default Hub query', () => {
   const url = new URL(build_search_url(DEFAULT_PREFS));
@@ -47,4 +64,64 @@ test('normalises models and drops invalid ids', () => {
   assert.deepEqual(normalize_models([{ id: 'a/b' }]), [{ id: 'a/b', owner: 'a', name: 'b', author: 'a',
     last_modified: null, downloads: 0, likes: 0, library: null, file_count: null }]);
   assert.throws(() => normalize_models({}));
+});
+
+test('prefs round-trip and reject bad data', () => {
+  const s = memory_storage();
+  assert.deepEqual(load_prefs(s), DEFAULT_PREFS);
+  save_prefs({ query: 'quadruped', category: 'robotics', sort: 'likes' }, s);
+  assert.deepEqual(load_prefs(s), { query: 'quadruped', category: 'robotics', sort: 'likes' });
+  s.setItem(STORAGE_KEY, '{not json');
+  assert.deepEqual(load_prefs(s), DEFAULT_PREFS);
+  s.setItem(STORAGE_KEY, JSON.stringify({ prefs: { query: 5, category: 'evil', sort: 'likes' } }));
+  assert.deepEqual(load_prefs(s), { ...DEFAULT_PREFS, sort: 'likes' });
+  s.setItem(STORAGE_KEY, 'null');
+  assert.deepEqual(load_prefs(s), DEFAULT_PREFS);
+});
+
+test('an empty saved search stays empty', () => {
+  const s = memory_storage();
+  save_prefs({ ...DEFAULT_PREFS, query: '' }, s);
+  assert.equal(load_prefs(s).query, '');
+});
+
+test('cache is fresh for one hour, then stale but still returned', () => {
+  const s = memory_storage();
+  write_cache('u', { models: [], next: null }, { storage: s, now: 0 });
+  assert.equal(read_cache('u', { storage: s, now: 3599999 }).fresh, true);
+  assert.equal(read_cache('u', { storage: s, now: 3600001 }).fresh, false);
+  assert.equal(read_cache('u', { storage: s, now: 3600001 }).saved_at, 0);
+  assert.equal(read_cache('other', { storage: s, now: 0 }), null);
+});
+
+test('cache keeps the 20 newest entries', () => {
+  const s = memory_storage();
+  for (let i = 0; i < 21; i++) write_cache(`u${i}`, { models: [], next: null }, { storage: s, now: i });
+  assert.equal(read_cache('u0', { storage: s, now: 21 }), null);
+  assert.notEqual(read_cache('u1', { storage: s, now: 21 }), null);
+  assert.notEqual(read_cache('u20', { storage: s, now: 21 }), null);
+});
+
+test('saving prefs keeps the cache and vice versa', () => {
+  const s = memory_storage();
+  write_cache('u', { models: [], next: null }, { storage: s, now: 0 });
+  save_prefs({ ...DEFAULT_PREFS, sort: 'likes' }, s);
+  assert.notEqual(read_cache('u', { storage: s, now: 0 }), null);
+  write_cache('v', { models: [], next: null }, { storage: s, now: 0 });
+  assert.equal(load_prefs(s).sort, 'likes');
+});
+
+test('malformed cache entries are ignored', () => {
+  const s = memory_storage();
+  s.setItem(STORAGE_KEY, JSON.stringify({ responses: { u: { saved_at: 'x', models: 'no' } } }));
+  assert.equal(read_cache('u', { storage: s, now: 0 }), null);
+});
+
+test('throwing storage never throws', () => {
+  const s = throwing_storage();
+  assert.deepEqual(load_prefs(s), DEFAULT_PREFS);
+  assert.doesNotThrow(() => save_prefs(DEFAULT_PREFS, s));
+  assert.equal(read_cache('u', { storage: s, now: 0 }), null);
+  assert.doesNotThrow(() => write_cache('u', { models: [], next: null }, { storage: s, now: 0 }));
+  assert.deepEqual(load_prefs(undefined), DEFAULT_PREFS);
 });

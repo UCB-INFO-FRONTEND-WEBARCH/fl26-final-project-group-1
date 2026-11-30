@@ -59,3 +59,64 @@ export function normalize_models(results) {
     };
   });
 }
+
+export const STORAGE_KEY = 'centoria.policy-explorer.v1';
+export const CACHE_TTL_MS = 3600000;
+export const MAX_CACHE_ENTRIES = 20;
+
+function read_store(storage) {
+  try {
+    const value = JSON.parse(storage.getItem(STORAGE_KEY));
+    if (!value || typeof value !== 'object') return { prefs: {}, responses: {} };
+    return {
+      prefs: value.prefs && typeof value.prefs === 'object' ? value.prefs : {},
+      responses: value.responses && typeof value.responses === 'object' ? value.responses : {},
+    };
+  } catch {
+    return { prefs: {}, responses: {} };
+  }
+}
+
+function write_store(storage, store) {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Private mode or a full quota: the explorer still works, it just forgets.
+  }
+}
+
+/** The saved explorer preferences, with any missing or invalid field replaced by its default. */
+export function load_prefs(storage = globalThis.localStorage) {
+  const { prefs } = read_store(storage);
+  return {
+    query: typeof prefs.query === 'string' ? prefs.query : DEFAULT_PREFS.query,
+    category: CATEGORIES.some(item => item.id === prefs.category) ? prefs.category : DEFAULT_PREFS.category,
+    sort: SORTS.some(item => item.id === prefs.sort) ? prefs.sort : DEFAULT_PREFS.sort,
+  };
+}
+
+export function save_prefs(prefs, storage = globalThis.localStorage) {
+  const store = read_store(storage);
+  write_store(storage, { ...store, prefs: { query: prefs.query, category: prefs.category, sort: prefs.sort } });
+}
+
+/** A cached Hub page for a URL, marked fresh for one hour; stale pages are still returned for offline use. */
+export function read_cache(url, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+  const entry = read_store(storage).responses[url];
+  if (!entry || !Number.isFinite(entry.saved_at) || !Array.isArray(entry.models)) return null;
+  return {
+    models: entry.models,
+    next: typeof entry.next === 'string' ? entry.next : null,
+    saved_at: entry.saved_at,
+    fresh: now - entry.saved_at < CACHE_TTL_MS,
+  };
+}
+
+export function write_cache(url, { models, next }, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+  const store = read_store(storage);
+  const responses = { ...store.responses, [url]: { saved_at: now, models, next } };
+  const newest = Object.entries(responses)
+    .sort(([, a], [, b]) => (b?.saved_at ?? 0) - (a?.saved_at ?? 0))
+    .slice(0, MAX_CACHE_ENTRIES);
+  write_store(storage, { ...store, responses: Object.fromEntries(newest) });
+}
