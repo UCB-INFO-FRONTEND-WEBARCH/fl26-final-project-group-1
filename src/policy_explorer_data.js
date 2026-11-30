@@ -120,3 +120,27 @@ export function write_cache(url, { models, next }, { storage = globalThis.localS
     .slice(0, MAX_CACHE_ENTRIES);
   write_store(storage, { ...store, responses: Object.fromEntries(newest) });
 }
+
+const REQUEST_TIMEOUT_MS = 10000;
+
+/**
+ * One page of Hub models: a fresh cached copy, else the network, else (when the request fails) a stale cached copy.
+ * An abort of the caller's own signal always rejects so superseded searches never render.
+ */
+export async function load_policy_page(url, { fetch_impl = globalThis.fetch, storage = globalThis.localStorage,
+  now = Date.now(), signal } = {}) {
+  const cached = read_cache(url, { storage, now });
+  if (cached?.fresh) return { models: cached.models, next: cached.next, source: 'cache', saved_at: cached.saved_at };
+  try {
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const response = await fetch_impl(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (!response?.ok) throw new Error(`Hugging Face: ${response?.status}`);
+    const models = normalize_models(await response.json());
+    const next = parse_next_link(response.headers.get('link'));
+    write_cache(url, { models, next }, { storage, now });
+    return { models, next, source: 'network', saved_at: now };
+  } catch (error) {
+    if (signal?.aborted || !cached) throw error;
+    return { models: cached.models, next: cached.next, source: 'stale', saved_at: cached.saved_at };
+  }
+}

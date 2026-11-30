@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_PREFS, STORAGE_KEY, build_search_url, parse_next_link, normalize_models,
-  load_prefs, save_prefs, read_cache, write_cache,
+  load_prefs, save_prefs, read_cache, write_cache, load_policy_page,
 } from '../src/policy_explorer_data.js';
 
 function memory_storage() {
@@ -12,6 +12,10 @@ function memory_storage() {
     setItem: (key, value) => { items.set(key, String(value)); },
     removeItem: key => { items.delete(key); },
   };
+}
+
+function fake_response(body, link = null) {
+  return { ok: true, status: 200, headers: new Headers(link ? { link } : {}), json: async () => body };
 }
 
 function throwing_storage() {
@@ -124,4 +128,58 @@ test('throwing storage never throws', () => {
   assert.equal(read_cache('u', { storage: s, now: 0 }), null);
   assert.doesNotThrow(() => write_cache('u', { models: [], next: null }, { storage: s, now: 0 }));
   assert.deepEqual(load_prefs(undefined), DEFAULT_PREFS);
+});
+
+test('fresh cache skips the network', async () => {
+  const s = memory_storage();
+  write_cache('u', { models: [], next: null }, { storage: s, now: 0 });
+  let calls = 0;
+  const page = await load_policy_page('u', { storage: s, now: 10, fetch_impl: async () => { calls++; } });
+  assert.equal(page.source, 'cache');
+  assert.equal(page.saved_at, 0);
+  assert.equal(calls, 0);
+});
+
+test('network result is normalised, cached and carries the next link', async () => {
+  const s = memory_storage();
+  const next = 'https://huggingface.co/api/models?cursor=c';
+  const page = await load_policy_page('u', { storage: s, now: 5,
+    fetch_impl: async () => fake_response([{ id: 'a/b' }, { id: 'bad' }], `<${next}>; rel="next"`) });
+  assert.equal(page.source, 'network');
+  assert.equal(page.next, next);
+  assert.equal(page.saved_at, 5);
+  assert.deepEqual(page.models.map(model => model.id), ['a/b']);
+  assert.equal(read_cache('u', { storage: s, now: 6 }).next, next);
+});
+
+test('stale cache is refreshed from the network', async () => {
+  const s = memory_storage();
+  write_cache('u', { models: [], next: null }, { storage: s, now: 0 });
+  const page = await load_policy_page('u', { storage: s, now: 7200000, fetch_impl: async () => fake_response([{ id: 'a/b' }]) });
+  assert.equal(page.source, 'network');
+  assert.equal(page.models.length, 1);
+});
+
+test('failed request falls back to stale cache, else throws', async () => {
+  const s = memory_storage();
+  write_cache('u', { models: [], next: null }, { storage: s, now: 0 });
+  const failing = async () => ({ ok: false, status: 503 });
+  assert.equal((await load_policy_page('u', { storage: s, now: 7200000, fetch_impl: failing })).source, 'stale');
+  await assert.rejects(load_policy_page('x', { storage: s, now: 0, fetch_impl: failing }));
+  const offline = async () => { throw new TypeError('Failed to fetch'); };
+  assert.equal((await load_policy_page('u', { storage: s, now: 7200000, fetch_impl: offline })).source, 'stale');
+});
+
+test('caller abort rethrows even with stale cache', async () => {
+  const s = memory_storage();
+  write_cache('u', { models: [], next: null }, { storage: s, now: 0 });
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(load_policy_page('u', { storage: s, now: 7200000, signal: controller.signal,
+    fetch_impl: async (_url, { signal }) => { signal.throwIfAborted(); } }), { name: 'AbortError' });
+});
+
+test('works without storage', async () => {
+  const page = await load_policy_page('u', { storage: throwing_storage(), now: 0, fetch_impl: async () => fake_response([{ id: 'a/b' }]) });
+  assert.equal(page.source, 'network');
 });
