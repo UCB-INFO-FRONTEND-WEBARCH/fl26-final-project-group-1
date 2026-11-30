@@ -68,10 +68,31 @@ The **Motion** control stops diagram animations. The page also respects the syst
 
 On **How it works**, choose **Browse policies**. The React policy explorer calls
 the public [Hugging Face Hub Models API](https://huggingface.co/docs/hub/en/api)
-from the browser (`GET /api/models`), without an API key. It searches for humanoid
-reinforcement learning models and shows their names, publishers, update dates,
-and links to the model cards and file lists. These models are examples from the Hub.
-The playground runs its bundled Lite Pro policies separately.
+from the browser (`GET /api/models`), without an API key. These models are examples
+from the Hub. The playground runs its bundled Lite Pro policies separately.
+
+```text
+GET huggingface.co/api/models
+  ?search=   humanoid · locomotion · manipulation · quadruped · or any text
+  &filter=   reinforcement-learning · robotics
+  &sort=     downloads · likes · lastModified
+  &limit=9
+```
+
+- Type in the search box, or select a topic chip. The search runs after you stop typing for 400 ms.
+  Clear the box to list every model in the category.
+- Choose **Reinforcement learning** or **Robotics**, and sort by downloads, likes, or last update.
+- Each card shows the model name, publisher, update date, downloads, likes, library, and links to the model card and file list.
+- **Load more** appends the next 9 models. It follows the cursor in the API's `Link` header.
+  A new search cancels an older request, so results from an earlier search never appear in the new list.
+- `localStorage` (`centoria.policy-explorer.v1`) keeps your last search, category, and sort.
+  It also caches each response for one hour (up to 20 responses), so a revisit appears at once.
+  If Hugging Face cannot be reached, the explorer shows the saved results and their time.
+  Blocked or corrupt storage falls back to the defaults.
+
+`src/policy_explorer_data.js` builds the queries, reads the paging header, and manages
+preferences and the cache. `src/policy_explorer.jsx` renders the explorer.
+`tests/policy_explorer.test.js` covers both with `npm test`.
 
 ### Recorded demo
 
@@ -397,6 +418,8 @@ src/seating_layout.js          Catalog seat profiles and per-floor sitting locat
 src/challenge.js               Challenge courses, run state machine, scoring, and saved results
 src/challenge_hud.jsx          Challenge card, intro and results dialogs, and marker placement
 src/challenge_markers.js       3D checkpoint rings and light columns
+src/policy_explorer.jsx        Hugging Face policy explorer: search, filters, sort, and Load more
+src/policy_explorer_data.js    Hub queries, paging, saved preferences, and the response cache
 src/seating_assets.js          Generated source-mesh convex colliders for IKEA seating
 src/game_hud.css               In-game HUD and furniture interaction pane
 src/policy_constants.js        Generated constants from the Fluctlight bundle
