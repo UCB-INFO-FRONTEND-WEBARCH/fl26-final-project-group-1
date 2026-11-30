@@ -95,7 +95,8 @@ export function HubPolicyBrowser() {
 
   const query = prefs.query.trim();
   let status = null;
-  if (page.status === 'loading') status = 'Loading policies from Hugging Face…';
+  if (page.status === 'error') status = 'The policy explorer could not reach Hugging Face.';
+  else if (page.status === 'loading') status = 'Loading policies from Hugging Face…';
   else if (page.status === 'ready' && page.models.length === 0) status = 'No matching policies found.';
   else if (page.source === 'stale') status = `You're offline. Showing results saved ${SAVED_TIME.format(page.saved_at)}.`;
   else if (page.status === 'ready' && !query) status = 'Showing every model in this category.';
@@ -126,7 +127,6 @@ export function HubPolicyBrowser() {
     </div>
     <p role="status" aria-live="polite" className="ex-policy-status">{status}</p>
     {page.status === 'error' ? <div className="ex-policy-status">
-      <p>The policy explorer could not reach Hugging Face.</p>
       <button className="secondary-button" type="button" onClick={() => set_attempt(previous => previous + 1)}>Retry</button>
     </div> : page.models.length > 0 && <ul className={`ex-policy-grid${page.status === 'loading' ? ' is-loading' : ''}`}>
       {page.models.map(model => <ModelCard key={model.id} model={model} />)}

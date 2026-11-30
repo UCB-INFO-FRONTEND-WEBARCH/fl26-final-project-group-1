@@ -183,3 +183,31 @@ test('works without storage', async () => {
   const page = await load_policy_page('u', { storage: throwing_storage(), now: 0, fetch_impl: async () => fake_response([{ id: 'a/b' }]) });
   assert.equal(page.source, 'network');
 });
+
+test('blocked localStorage (throwing getter) never throws', async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true,
+    get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+  try {
+    assert.deepEqual(load_prefs(), DEFAULT_PREFS);
+    assert.doesNotThrow(() => save_prefs(DEFAULT_PREFS));
+    assert.equal(read_cache('u'), null);
+    assert.doesNotThrow(() => write_cache('u', { models: [], next: null }));
+    const page = await load_policy_page('u', { fetch_impl: async () => fake_response([{ id: 'a/b' }]) });
+    assert.equal(page.source, 'network');
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('cached models and next links are re-validated', () => {
+  const s = memory_storage();
+  const good = { id: 'a/b', owner: 'a', name: 'b', author: 'a', last_modified: null, downloads: 1, likes: 0,
+    library: null, file_count: null };
+  s.setItem(STORAGE_KEY, JSON.stringify({ responses: { u: { saved_at: 0, next: 'https://evil.example/x',
+    models: [null, { id: 5 }, { id: '../x/y', owner: '..', name: 'y' }, { ...good, owner: 'z' }, good] } } }));
+  const cached = read_cache('u', { storage: s, now: 0 });
+  assert.deepEqual(cached.models, [good]);
+  assert.equal(cached.next, null);
+});

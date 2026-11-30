@@ -31,12 +31,16 @@ export function build_search_url(prefs) {
   return `${HUB_MODELS_API}?${params}`;
 }
 
+function is_hub_models_url(url) {
+  return typeof url === 'string' && (url === HUB_MODELS_API || url.startsWith(`${HUB_MODELS_API}?`));
+}
+
 /** The rel="next" URL from a Hub Link header, only when it points back at the Hub models API. */
 export function parse_next_link(header) {
   if (typeof header !== 'string') return null;
   for (const part of header.split(',')) {
     const match = part.match(/<([^>]*)>\s*;\s*rel="next"/);
-    if (match && (match[1] === HUB_MODELS_API || match[1].startsWith(`${HUB_MODELS_API}?`))) return match[1];
+    if (match && is_hub_models_url(match[1])) return match[1];
   }
   return null;
 }
@@ -61,6 +65,15 @@ export function normalize_models(results) {
 }
 
 export const STORAGE_KEY = 'centoria.policy-explorer.v1';
+
+/** window.localStorage, or null when the browser blocks site data (reading it then throws SecurityError). */
+function default_storage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
 export const CACHE_TTL_MS = 3600000;
 export const MAX_CACHE_ENTRIES = 20;
 
@@ -86,7 +99,7 @@ function write_store(storage, store) {
 }
 
 /** The saved explorer preferences, with any missing or invalid field replaced by its default. */
-export function load_prefs(storage = globalThis.localStorage) {
+export function load_prefs(storage = default_storage()) {
   const { prefs } = read_store(storage);
   return {
     query: typeof prefs.query === 'string' ? prefs.query : DEFAULT_PREFS.query,
@@ -95,24 +108,32 @@ export function load_prefs(storage = globalThis.localStorage) {
   };
 }
 
-export function save_prefs(prefs, storage = globalThis.localStorage) {
+export function save_prefs(prefs, storage = default_storage()) {
   const store = read_store(storage);
   write_store(storage, { ...store, prefs: { query: prefs.query, category: prefs.category, sort: prefs.sort } });
 }
 
+function is_cached_model(model) {
+  return typeof model?.id === 'string' && MODEL_ID.test(model.id) && model.id === `${model.owner}/${model.name}`
+    && typeof model.author === 'string' && Number.isFinite(model.downloads) && Number.isFinite(model.likes)
+    && (model.last_modified === null || typeof model.last_modified === 'string')
+    && (model.library === null || typeof model.library === 'string')
+    && (model.file_count === null || Number.isFinite(model.file_count));
+}
+
 /** A cached Hub page for a URL, marked fresh for one hour; stale pages are still returned for offline use. */
-export function read_cache(url, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+export function read_cache(url, { storage = default_storage(), now = Date.now() } = {}) {
   const entry = read_store(storage).responses[url];
   if (!entry || !Number.isFinite(entry.saved_at) || !Array.isArray(entry.models)) return null;
   return {
-    models: entry.models,
-    next: typeof entry.next === 'string' ? entry.next : null,
+    models: entry.models.filter(is_cached_model),
+    next: is_hub_models_url(entry.next) ? entry.next : null,
     saved_at: entry.saved_at,
     fresh: now - entry.saved_at < CACHE_TTL_MS,
   };
 }
 
-export function write_cache(url, { models, next }, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+export function write_cache(url, { models, next }, { storage = default_storage(), now = Date.now() } = {}) {
   const store = read_store(storage);
   const responses = { ...store.responses, [url]: { saved_at: now, models, next } };
   const newest = Object.entries(responses)
@@ -127,7 +148,7 @@ const REQUEST_TIMEOUT_MS = 10000;
  * One page of Hub models: a fresh cached copy, else the network, else (when the request fails) a stale cached copy.
  * An abort of the caller's own signal always rejects so superseded searches never render.
  */
-export async function load_policy_page(url, { fetch_impl = globalThis.fetch, storage = globalThis.localStorage,
+export async function load_policy_page(url, { fetch_impl = globalThis.fetch, storage = default_storage(),
   now = Date.now(), signal } = {}) {
   const cached = read_cache(url, { storage, now });
   if (cached?.fresh) return { models: cached.models, next: cached.next, source: 'cache', saved_at: cached.saved_at };
