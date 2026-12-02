@@ -239,3 +239,6 @@ html[data-theme='dark'] .challenge-objective b { color: #f5a524; }
   .game-shell.playing.controls-open .challenge-card { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .challenge-modal { animation: none; } }
+
+/* Screen-reader-only text for challenge announcements. */
+.challenge-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

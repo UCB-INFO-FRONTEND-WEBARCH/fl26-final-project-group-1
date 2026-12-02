@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { COURSE, FALL_PENALTY_S, format_time, objective } from './challenge.js';
+import { COURSE, FALL_PENALTY_S, announcement, format_time, objective } from './challenge.js';
 import { SEATS } from './seat.js';
 import { FLOOR_HEIGHT } from './building.js';
 import { Icon } from './icons.jsx';
@@ -99,7 +99,8 @@ export function ChallengeCard({ run, telemetry, best, on_restart, on_quit }) {
     <div className="challenge-progress" aria-hidden="true">
       {STEPS.map((label, index) => <i key={label} data-state={index < step ? 'done' : index === step ? 'current' : 'todo'} />)}
     </div>
-    <p className="challenge-objective" role="status" aria-live="polite">
+    <p className="challenge-sr-only" role="status" aria-live="polite">{announcement(run)}</p>
+    <p className="challenge-objective" aria-hidden="true">
       {run.status === 'arming' ? 'Resetting to the start…'
         : <><b>{Math.min(step + 1, STEPS.length)}/{STEPS.length}</b> {goal?.kind === 'seat' ? STEPS.at(-1) : goal?.label}
           {away !== null && <span>{away.toFixed(1)} m</span>}</>}
