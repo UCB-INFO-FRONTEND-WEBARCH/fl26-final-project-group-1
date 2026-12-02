@@ -64,6 +64,8 @@ export function advance_run(run, telemetry, course = COURSE) {
   if (run.status !== 'running') return run;
   if (telemetry.time < run.last_time) return { ...run, status: 'aborted', reason: 'The robot was reset.' };
   if (telemetry.teleports > run.start_teleports) return { ...run, status: 'aborted', reason: 'Teleporting ends the run.' };
+  // The worker stops stepping once physics diverges, so the clock would freeze until a reset.
+  if (telemetry.fallen) return { ...run, status: 'aborted', reason: 'The simulation became unstable.' };
 
   const elapsed = telemetry.time - run.start_time;
   const falls = Math.max(0, telemetry.falls - run.start_falls);

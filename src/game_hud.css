@@ -219,6 +219,7 @@ html[data-theme='dark'] .challenge-objective b { color: #f5a524; }
 .challenge-secondary { color: var(--hud-ink); background: var(--hud-surface); border: 1px solid var(--hud-border); }
 .challenge-actions .challenge-link { margin-right: auto; padding: 8px 0; color: var(--hud-muted); background: none; border: 0; }
 .challenge-actions .challenge-link:hover { color: #d56b36; }
+.challenge-actions .challenge-link[data-confirm] { color: #d56b36; font-weight: 600; }
 .challenge-modal .challenge-score { font: 600 40px var(--mono, monospace); font-variant-numeric: tabular-nums; }
 .challenge-modal .challenge-verdict.is-best { color: #30a46c; font-weight: 600; }
 .challenge-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }

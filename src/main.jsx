@@ -1004,9 +1004,12 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
               disabled={!ready || telemetry.fallen} onClick={toggle_pause}>
               <Icon name={telemetry.paused ? 'play' : 'pause'} size={18} /></button>
             <button aria-label="Reset robot" title="R · Reset" disabled={!ready} onClick={reset}><Icon name="reset" size={18} /></button>
-            <button className="game-challenge-button" aria-label="Challenge" title="Timed challenge"
-              disabled={!ready} aria-haspopup="dialog" onClick={open_challenge}><Icon name="flag" size={18} />
-              <span>Challenge</span></button>
+            {['arming', 'running'].includes(run.status)
+              ? <button className="game-challenge-button" aria-label="Restart challenge" title="Restart the run"
+                disabled={!ready} onClick={start_challenge}><Icon name="reset" size={18} /><span>Restart</span></button>
+              : <button className="game-challenge-button" aria-label="Challenge" title="Timed challenge"
+                disabled={!ready} aria-haspopup="dialog" onClick={open_challenge}><Icon name="flag" size={18} />
+                <span>Challenge</span></button>}
             <button className="game-map-button" aria-label="Open map" aria-expanded={expanded_map} title="M · Map"
               aria-keyshortcuts="M" onClick={toggle_map}><kbd>M</kbd><Icon name="teleport" size={18} /></button>
             <button aria-expanded={controls_open} aria-controls="game-controls"

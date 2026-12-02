@@ -68,12 +68,15 @@ test('sitting finishes the run only after every checkpoint, in the course seat',
   assert.equal(objective(run), null);
 });
 
-test('a reset or a teleport aborts the run', () => {
+test('a reset, a teleport or unstable physics aborts the run', () => {
   const running = advance_run(advance_run(arm_run(sample({ time: 9 })), sample({ time: 0 })), sample({ time: 6 }));
   assert.equal(advance_run(running, sample({ time: 0.1 })).status, 'aborted');
   const teleported = advance_run(running, sample({ time: 7, teleports: 1 }));
   assert.equal(teleported.status, 'aborted');
   assert.match(teleported.reason, /Teleport/);
+  const diverged = advance_run(running, sample({ time: 7, fallen: true }));
+  assert.equal(diverged.status, 'aborted');
+  assert.match(diverged.reason, /unstable/);
   assert.equal(advance_run(IDLE_RUN, sample()), IDLE_RUN);
 });
 
