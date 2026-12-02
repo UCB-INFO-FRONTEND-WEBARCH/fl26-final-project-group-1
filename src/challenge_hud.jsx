@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { COURSE, FALL_PENALTY_S, format_time, objective } from './challenge.js';
 import { SEATS } from './seat.js';
 import { FLOOR_HEIGHT } from './building.js';
@@ -53,7 +53,15 @@ function History({ record }) {
 
 export function ChallengeIntro({ record, on_start, on_close, on_clear }) {
   const ref = useRef(null);
+  const [confirm_clear, set_confirm_clear] = useState(false);
   useDialogFocus(ref, on_close);
+  function clear() {
+    if (!confirm_clear) { set_confirm_clear(true); return; }
+    set_confirm_clear(false);
+    on_clear();
+    // The button disappears with the history, so keep focus inside the dialog.
+    ref.current?.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
+  }
   return <div className="challenge-modal-backdrop" onClick={on_close}>
     <section ref={ref} className="challenge-modal" role="dialog" aria-modal="true" aria-labelledby="challenge-title"
       onClick={event => event.stopPropagation()}>
@@ -69,7 +77,8 @@ export function ChallengeIntro({ record, on_start, on_close, on_clear }) {
       </div>
       <History record={record} />
       <div className="challenge-actions">
-        {record?.history?.length > 0 && <button className="challenge-link" onClick={on_clear}>Clear history</button>}
+        {record?.history?.length > 0 && <button className="challenge-link" onClick={clear} onBlur={() => set_confirm_clear(false)}
+          data-confirm={confirm_clear || undefined}>{confirm_clear ? 'Click again to delete all runs' : 'Clear history'}</button>}
         <button className="challenge-secondary" onClick={on_close}>Not now</button>
         <button className="challenge-primary" data-autofocus onClick={on_start}><Icon name="play" size={15} /> Start run</button>
       </div>
