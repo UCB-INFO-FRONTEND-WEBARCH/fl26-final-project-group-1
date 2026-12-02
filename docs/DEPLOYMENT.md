@@ -155,5 +155,8 @@ node scripts/verify_asset_host.js "$ikea_asset_base" https://ucb-info-frontend-w
 VITE_IKEA_BASE_URL="$ikea_asset_base" npm run build -- --base /fl26-final-project-group-1/
 ```
 
-Without `VITE_IKEA_BASE_URL`, the application uses `assets/ikea/` under its site
-base path. Normal local development continues to use the imported collection.
+The committed `.env` sets `VITE_IKEA_BASE_URL` to the pinned public dataset for local
+dev, build and preview. A variable already set in the environment, as in the Pages
+workflow, takes priority over `.env`. With an empty value, for example from `.env.local`,
+the application uses `assets/ikea/` under its site base path, which the dev and preview
+servers fill from the imported collection.
