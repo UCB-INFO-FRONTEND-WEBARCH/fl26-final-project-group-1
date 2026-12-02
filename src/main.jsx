@@ -1044,7 +1044,8 @@ function Playground({ on_exit, entry_complete, arrival_promise }) {
         </div>}
         <div className="game-key-hint">
           {!controls_open && <><span><kbd>WASD</kbd> Move</span><span><kbd>Q/E</kbd> Rotate view</span>
-            <span><kbd>SHIFT</kbd> 2× speed</span><span><kbd>SPACE</kbd> Pause</span><span><kbd>V</kbd> View</span></>}
+            <span><kbd>SHIFT</kbd> 2× speed</span><span><kbd>SPACE</kbd> Pause</span><span><kbd>V</kbd> View</span>
+            <span><kbd>M</kbd> Map</span><span><kbd>F</kbd> Sit</span><span><kbd>R</kbd> Reset</span></>}
           <button onClick={toggle_cursor} aria-pressed={cursor_locked} title={cursor_locked
             ? 'Hold Alt for the cursor; release to look' : 'Capture the mouse to look around'}>
             {cursor_locked ? <><kbd>ALT</kbd> Hold for cursor</> : 'Look'}</button>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COURSE, IDLE_RUN, FALL_PENALTY_S, HISTORY_LIMIT, STORAGE_KEY,
-  arm_run, advance_run, objective, format_time, load_records, save_result, clear_records,
+  arm_run, advance_run, objective, announcement, format_time, load_records, save_result, clear_records,
 } from '../src/challenge.js';
 import { SPAWN } from '../src/scene_layout.js';
 import { check_course_reachable } from './course_reachability.js';
@@ -113,4 +113,18 @@ test('times format as minutes, seconds and hundredths', () => {
   assert.equal(format_time(65.256), '1:05.26');
   assert.equal(format_time(59.999), '1:00.00');
   assert.equal(format_time(NaN), '—');
+});
+
+test('announcements change only with the step or a fall, not with movement', () => {
+  const total = COURSE.checkpoints.length + 1;
+  assert.equal(announcement(IDLE_RUN), '');
+  const armed = arm_run(sample({ time: 9 }));
+  assert.match(announcement(armed), /Resetting/);
+  const running = advance_run(armed, sample({ time: 0 }));
+  const first = announcement(running);
+  assert.equal(first, `Step 1 of ${total}: ${COURSE.checkpoints[0].label}.`);
+  const moved = advance_run(running, sample({ time: 3, distance: 2, position: [SPAWN[0] + 0.3, SPAWN[1], SPAWN[2]] }));
+  assert.equal(announcement(moved), first);
+  assert.match(announcement({ ...moved, falls: 2 }), /2 falls, plus 10 seconds\.$/);
+  assert.match(announcement({ ...moved, next: COURSE.checkpoints.length }), /finish seat/);
 });

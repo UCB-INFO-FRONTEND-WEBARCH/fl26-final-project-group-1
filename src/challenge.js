@@ -97,6 +97,18 @@ export function objective(run, course = COURSE) {
     : { kind: 'seat', index: course.checkpoints.length, label: 'Sit down to finish', seat: course.finish_seat };
 }
 
+/** What a screen reader hears: only step changes and falls, never the distance readout. */
+export function announcement(run, course = COURSE) {
+  if (run.status === 'arming') return 'Resetting to the start.';
+  if (run.status !== 'running') return '';
+  const steps = course.checkpoints.length + 1;
+  const checkpoint = course.checkpoints[run.next];
+  const step = checkpoint
+    ? `Step ${run.next + 1} of ${steps}: ${checkpoint.label}.`
+    : `Step ${steps} of ${steps}: sit in the finish seat.`;
+  return run.falls ? `${step} ${run.falls} fall${run.falls > 1 ? 's' : ''}, plus ${run.falls * FALL_PENALTY_S} seconds.` : step;
+}
+
 export function format_time(seconds) {
   if (!Number.isFinite(seconds)) return '—';
   const hundredths = Math.round(seconds * 100);
